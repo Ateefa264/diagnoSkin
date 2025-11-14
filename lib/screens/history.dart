@@ -90,10 +90,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 ),
                 const Text(
                   "AI Skin Health Assistant",
-                  style: TextStyle(
-                    color: Colors.grey,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
                 ),
               ],
             ),
@@ -117,11 +114,14 @@ class _HistoryPageState extends State<HistoryPage> {
                 ),
               ),
             ),
-          )
+          ),
         ],
       ),
       body: Padding(
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPadding,
+          vertical: 12,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -238,19 +238,19 @@ class ChatHistoryCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.arrow_forward_ios_rounded,
-                    size: 16, color: Colors.grey),
+                icon: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 16,
+                  color: Colors.grey,
+                ),
                 onPressed: () {
                   // TODO: Navigate to chat details page
                 },
-              )
+              ),
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            date,
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
-          ),
+          Text(date, style: const TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 8),
           Text(
             summary,
@@ -264,11 +264,4 @@ class ChatHistoryCard extends StatelessWidget {
       ),
     );
   }
-}
-
-void main() {
-  runApp(const MaterialApp(
-    debugShowCheckedModeBanner: false,
-    home: HistoryPage(),
-  ));
 }

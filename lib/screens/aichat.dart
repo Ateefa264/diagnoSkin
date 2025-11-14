@@ -1,21 +1,5 @@
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const ChatApp());
-}
-
-class ChatApp extends StatelessWidget {
-  const ChatApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: ChatScreen(),
-    );
-  }
-}
-
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
 
@@ -85,12 +69,16 @@ class _ChatScreenState extends State<ChatScreen> {
             const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("AI Assistant",
-                    style: TextStyle(color: Colors.black, fontSize: 16)),
-                Text("AI • Online",
-                    style: TextStyle(color: Colors.grey, fontSize: 12)),
+                Text(
+                  "AI Assistant",
+                  style: TextStyle(color: Colors.black, fontSize: 16),
+                ),
+                Text(
+                  "AI • Online",
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                ),
               ],
-            )
+            ),
           ],
         ),
         actions: const [
@@ -108,18 +96,22 @@ class _ChatScreenState extends State<ChatScreen> {
                 final msg = messages[index];
                 final isUser = msg["from"] == "user";
                 return Align(
-                  alignment:
-                      isUser ? Alignment.centerRight : Alignment.centerLeft,
+                  alignment: isUser
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 5),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: isUser ? Colors.blueGrey[800] : Colors.grey[200],
                       borderRadius: BorderRadius.circular(12),
                     ),
                     constraints: BoxConstraints(
-                        maxWidth: MediaQuery.of(context).size.width * 0.7),
+                      maxWidth: MediaQuery.of(context).size.width * 0.7,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -177,9 +169,15 @@ class _ChatScreenState extends State<ChatScreen> {
         selectedItemColor: Colors.purple,
         unselectedItemColor: Colors.grey,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.qr_code_scanner), label: "Scan"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.qr_code_scanner),
+            label: "Scan",
+          ),
           BottomNavigationBarItem(icon: Icon(Icons.chat), label: "Chat"),
-          BottomNavigationBarItem(icon: Icon(Icons.calendar_today), label: "Appointments"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.calendar_today),
+            label: "Appointments",
+          ),
           BottomNavigationBarItem(icon: Icon(Icons.book), label: "Journal"),
           BottomNavigationBarItem(icon: Icon(Icons.person), label: "Profile"),
         ],

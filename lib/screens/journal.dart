@@ -90,10 +90,7 @@ class _JournalPageState extends State<JournalPage> {
                 ),
                 const Text(
                   "AI Skin Health Assistant",
-                  style: TextStyle(
-                    color: Colors.grey,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
                 ),
               ],
             ),
@@ -117,11 +114,14 @@ class _JournalPageState extends State<JournalPage> {
                 ),
               ),
             ),
-          )
+          ),
         ],
       ),
       body: Padding(
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPadding,
+          vertical: 10,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -285,10 +285,7 @@ class JournalCard extends StatelessWidget {
               const SizedBox(width: 28),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                ),
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
               ),
             ],
           ),
@@ -332,12 +329,4 @@ class JournalCard extends StatelessWidget {
       ),
     );
   }
-}
-
-// ✅ Main Entry Point
-void main() {
-  runApp(const MaterialApp(
-    debugShowCheckedModeBanner: false,
-    home: JournalPage(),
-  ));
 }

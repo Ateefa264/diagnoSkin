@@ -22,19 +22,19 @@ class _RemindersPageState extends State<RemindersPage> {
       'title': 'Morning Medicine',
       'time': '08:00 AM',
       'date': '12 Oct 2025',
-      'desc': 'Take vitamin D and calcium tablets after breakfast.'
+      'desc': 'Take vitamin D and calcium tablets after breakfast.',
     },
     {
       'title': 'Dermatologist Appointment',
       'time': '03:30 PM',
       'date': '14 Oct 2025',
-      'desc': 'Clinic visit for eczema follow-up.'
+      'desc': 'Clinic visit for eczema follow-up.',
     },
     {
       'title': 'Hydration Reminder',
       'time': 'Every 2 hours',
       'date': 'Daily',
-      'desc': 'Drink a glass of water.'
+      'desc': 'Drink a glass of water.',
     },
   ];
 
