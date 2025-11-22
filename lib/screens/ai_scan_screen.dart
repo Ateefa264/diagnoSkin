@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
+import 'loading_screen.dart';
 
 class AIScanScreen extends StatefulWidget {
   const AIScanScreen({super.key});
@@ -14,10 +15,41 @@ class _AIScanScreenState extends State<AIScanScreen> {
   File? _selectedImage;
   final ImagePicker _picker = ImagePicker();
 
+  /// Picks an image from [source].
+  ///
+  /// If the picked image path has an extension of .png/.jpg/.jpeg, it will
+  /// set the selected image and navigate to the `LoadingScreen` where upload
+  /// or processing can occur. If the file is not a PNG/JPG, a SnackBar is shown.
   Future<void> _pickImage(ImageSource source) async {
     final picked = await _picker.pickImage(source: source);
     if (picked != null) {
+      final path = picked.path.toLowerCase();
+      final isValid =
+          path.endsWith('.png') ||
+          path.endsWith('.jpg') ||
+          path.endsWith('.jpeg');
+      if (!isValid) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Please select an image in PNG or JPG format.'),
+            ),
+          );
+        }
+        return;
+      }
+
       setState(() => _selectedImage = File(picked.path));
+
+      // Navigate to loading screen to upload/process the image. Replace the
+      // simulated upload in `LoadingScreen` with your real upload logic.
+      if (mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => LoadingScreen(imagePath: picked.path),
+          ),
+        );
+      }
     }
   }
 
@@ -69,10 +101,7 @@ class _AIScanScreenState extends State<AIScanScreen> {
                 ),
                 Text(
                   "AI Skin Health Assistant",
-                  style: TextStyle(
-                    color: Colors.grey,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
                 ),
               ],
             ),
@@ -81,7 +110,10 @@ class _AIScanScreenState extends State<AIScanScreen> {
       ),
 
       body: Padding(
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 16),
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPadding,
+          vertical: 16,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -115,10 +147,7 @@ class _AIScanScreenState extends State<AIScanScreen> {
                     )
                   : ClipRRect(
                       borderRadius: BorderRadius.circular(16),
-                      child: Image.file(
-                        _selectedImage!,
-                        fit: BoxFit.cover,
-                      ),
+                      child: Image.file(_selectedImage!, fit: BoxFit.cover),
                     ),
             ),
 
@@ -158,20 +187,44 @@ class _AIScanScreenState extends State<AIScanScreen> {
 
             const SizedBox(height: 25),
             ElevatedButton(
-              onPressed: _selectedImage == null ? null : () {},
+              onPressed: _selectedImage == null
+                  ? null
+                  : () {
+                      // If user explicitly wants to "Scan with AI", validate and navigate
+                      // to the loading screen (useful if user uploaded externally).
+                      final path = _selectedImage?.path.toLowerCase() ?? '';
+                      final isValid =
+                          path.endsWith('.png') ||
+                          path.endsWith('.jpg') ||
+                          path.endsWith('.jpeg');
+                      if (!isValid) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Selected image must be PNG or JPG.'),
+                          ),
+                        );
+                        return;
+                      }
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              LoadingScreen(imagePath: _selectedImage!.path),
+                        ),
+                      );
+                    },
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF4A56E2),
                 foregroundColor: Colors.white,
                 minimumSize: const Size(double.infinity, 55),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                ), 
+                ),
               ),
               child: const Text(
                 "Scan with AI",
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
               ),
-            )
+            ),
           ],
         ),
       ),
@@ -183,11 +236,26 @@ class _AIScanScreenState extends State<AIScanScreen> {
         unselectedItemColor: Colors.grey,
         showUnselectedLabels: true,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: "Home"),
-          BottomNavigationBarItem(icon: Icon(Icons.qr_code_scanner_outlined), label: "Scan"),
-          BottomNavigationBarItem(icon: Icon(Icons.local_hospital_outlined), label: "Doctors"),
-          BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_outline), label: "Chat"),
-          BottomNavigationBarItem(icon: Icon(Icons.book_outlined), label: "Journal"),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home_outlined),
+            label: "Home",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.qr_code_scanner_outlined),
+            label: "Scan",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.local_hospital_outlined),
+            label: "Doctors",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.chat_bubble_outline),
+            label: "Chat",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.book_outlined),
+            label: "Journal",
+          ),
         ],
       ),
     );
