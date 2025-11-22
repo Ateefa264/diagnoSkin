@@ -5,6 +5,7 @@ import 'reminder.dart';
 import 'history.dart';
 import 'book_appointment_screen.dart';
 import 'ai_scan_screen.dart';
+import 'recommendations_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -170,6 +171,14 @@ class DashboardScreen extends StatelessWidget {
             description: 'Get personalized skin tips',
             color: const Color(0xFFFEF3C7),
             iconColor: const Color(0xFFD97706),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const RecommendationsPage(),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           _buildQuickActionCard(

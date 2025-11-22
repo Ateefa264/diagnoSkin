@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'add_journal_entry_screen.dart';
 
 class JournalPage extends StatefulWidget {
   const JournalPage({super.key});
@@ -100,7 +101,19 @@ class _JournalPageState extends State<JournalPage> {
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: ElevatedButton.icon(
-              onPressed: () {},
+              onPressed: () async {
+                final result = await Navigator.of(context)
+                    .push<Map<String, dynamic>>(
+                      MaterialPageRoute(
+                        builder: (_) => const AddJournalEntryPage(),
+                      ),
+                    );
+                if (result != null) {
+                  setState(() {
+                    _journalEntries.insert(0, result);
+                  });
+                }
+              },
               icon: const Icon(Icons.add, size: 18),
               label: const Text(
                 "New Entry",
@@ -184,6 +197,20 @@ class _JournalPageState extends State<JournalPage> {
                     description: entry["description"],
                     tags: List<String>.from(entry["tags"]),
                     iconColor: entry["iconColor"],
+                    onEdit: () async {
+                      final result = await Navigator.of(context)
+                          .push<Map<String, dynamic>>(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  AddJournalEntryPage(initialEntry: entry),
+                            ),
+                          );
+                      if (result != null) {
+                        setState(() {
+                          _journalEntries[index] = result;
+                        });
+                      }
+                    },
                   );
                 },
               ),
@@ -231,6 +258,7 @@ class JournalCard extends StatelessWidget {
   final String description;
   final List<String> tags;
   final Color iconColor;
+  final VoidCallback? onEdit;
 
   const JournalCard({
     super.key,
@@ -239,6 +267,7 @@ class JournalCard extends StatelessWidget {
     required this.description,
     required this.tags,
     required this.iconColor,
+    this.onEdit,
   });
 
   @override
@@ -276,7 +305,14 @@ class JournalCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const Icon(Icons.edit_outlined, size: 20, color: Colors.grey),
+              GestureDetector(
+                onTap: onEdit,
+                child: const Icon(
+                  Icons.edit_outlined,
+                  size: 20,
+                  color: Colors.grey,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 4),

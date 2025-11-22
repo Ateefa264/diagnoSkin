@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'add_reminder_screen.dart';
 
 class RemindersPage extends StatefulWidget {
   const RemindersPage({super.key});
@@ -146,8 +147,16 @@ class _RemindersPageState extends State<RemindersPage> {
       floatingActionButton: Padding(
         padding: EdgeInsets.only(bottom: h * 0.015),
         child: FloatingActionButton.extended(
-          onPressed: () {
-            // TODO: open Add Reminder form
+          onPressed: () async {
+            final result = await Navigator.of(context)
+                .push<Map<String, String>>(
+                  MaterialPageRoute(builder: (_) => const AddReminderPage()),
+                );
+            if (result != null) {
+              setState(() {
+                reminders.insert(0, result);
+              });
+            }
           },
           icon: Icon(Icons.add, size: w * 0.06),
           label: Text(
