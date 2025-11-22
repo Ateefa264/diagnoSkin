@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'dashboard_screen.dart';
-//import 'camera_screen.dart';
+import 'ai_scan_screen.dart';
+import 'journal.dart';
 //import 'appointments_screen.dart';
 //import 'chat_screen.dart';
-//import 'journal_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -79,9 +79,23 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
+          if (index == 1) {
+            // Scan button - navigate to AI Scan Screen
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const AIScanScreen()),
+            );
+          } else if (index == 4) {
+            // Journal button - navigate to Journal Screen
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const JournalPage()),
+            );
+          } else {
+            setState(() {
+              _currentIndex = index;
+            });
+          }
         },
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.white,
