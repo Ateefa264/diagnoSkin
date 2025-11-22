@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../utils/responsive.dart';
 
 class AdminComplaintDetailScreen extends StatelessWidget {
   final String complaintId;
@@ -8,12 +7,19 @@ class AdminComplaintDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final responsive = Responsive(context);
-    double rw(double value) => responsive.fromWidth(value);
-    double rh(double value) => responsive.fromHeight(value);
-    double rs(double value) => responsive.fromShortest(value);
+    // MediaQuery shortcuts
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final shortestSide = screenWidth < screenHeight
+        ? screenWidth
+        : screenHeight;
 
-    // Mock data - replace with actual data from backend
+    double rw(double value) => screenWidth * (value / 375); // 375 is base width
+    double rh(double value) =>
+        screenHeight * (value / 812); // 812 is base height
+    double rs(double value) => shortestSide * (value / 375);
+
+    // Mock data - replace with backend data
     final Map<String, dynamic> complaintData = {
       'id': complaintId,
       'userName': 'John Doe',
@@ -64,196 +70,145 @@ class AdminComplaintDetailScreen extends StatelessWidget {
             ),
             SizedBox(height: rh(16)),
 
-            // User Information
-            Card(
-              elevation: 0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(rs(12)),
-                side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(rw(16)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Complainant Information',
-                      style: TextStyle(
-                        fontSize: rs(16),
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF2C3E50),
-                      ),
-                    ),
-                    SizedBox(height: rh(12)),
-                    _buildInfoRow(
-                      responsive,
-                      icon: Icons.person_rounded,
-                      label: 'Name',
-                      value: complaintData['userName'] as String,
-                    ),
-                    SizedBox(height: rh(8)),
-                    _buildInfoRow(
-                      responsive,
-                      icon: Icons.email_rounded,
-                      label: 'Email',
-                      value: complaintData['userEmail'] as String,
-                    ),
-                  ],
+            // Complainant Info
+            _buildCard(
+              context,
+              rw: rw,
+              rh: rh,
+              rs: rs,
+              title: 'Complainant Information',
+              children: [
+                _buildInfoRow(
+                  icon: Icons.person_rounded,
+                  label: 'Name',
+                  value: complaintData['userName']!,
+                  rs: rs,
+                  rw: rw,
                 ),
-              ),
+                SizedBox(height: rh(8)),
+                _buildInfoRow(
+                  icon: Icons.email_rounded,
+                  label: 'Email',
+                  value: complaintData['userEmail']!,
+                  rs: rs,
+                  rw: rw,
+                ),
+              ],
             ),
             SizedBox(height: rh(16)),
 
             // Complaint Details
-            Card(
-              elevation: 0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(rs(12)),
-                side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(rw(16)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Complaint Details',
-                      style: TextStyle(
-                        fontSize: rs(16),
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF2C3E50),
-                      ),
-                    ),
-                    SizedBox(height: rh(12)),
-                    _buildInfoRow(
-                      responsive,
-                      icon: Icons.category_rounded,
-                      label: 'Category',
-                      value: complaintData['category'] as String,
-                    ),
-                    if (complaintData['doctorName'] != null) ...[
-                      SizedBox(height: rh(8)),
-                      _buildInfoRow(
-                        responsive,
-                        icon: Icons.local_hospital_rounded,
-                        label: 'Doctor',
-                        value: complaintData['doctorName'] as String,
-                      ),
-                    ],
-                    SizedBox(height: rh(12)),
-                    Divider(height: 1, color: const Color(0xFFE2E8F0)),
-                    SizedBox(height: rh(12)),
-                    Text(
-                      'Description',
-                      style: TextStyle(
-                        fontSize: rs(14),
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF2C3E50),
-                      ),
-                    ),
-                    SizedBox(height: rh(8)),
-                    Text(
-                      complaintData['description'] as String,
-                      style: TextStyle(
-                        fontSize: rs(14),
-                        color: const Color(0xFF4A5568),
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
+            _buildCard(
+              context,
+              rw: rw,
+              rh: rh,
+              rs: rs,
+              title: 'Complaint Details',
+              children: [
+                _buildInfoRow(
+                  icon: Icons.category_rounded,
+                  label: 'Category',
+                  value: complaintData['category']!,
+                  rs: rs,
+                  rw: rw,
                 ),
-              ),
+                if (complaintData['doctorName'] != null) ...[
+                  SizedBox(height: rh(8)),
+                  _buildInfoRow(
+                    icon: Icons.local_hospital_rounded,
+                    label: 'Doctor',
+                    value: complaintData['doctorName']!,
+                    rs: rs,
+                    rw: rw,
+                  ),
+                ],
+                SizedBox(height: rh(12)),
+                Divider(height: 1, color: const Color(0xFFE2E8F0)),
+                SizedBox(height: rh(12)),
+                Text(
+                  'Description',
+                  style: TextStyle(
+                    fontSize: rs(14),
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF2C3E50),
+                  ),
+                ),
+                SizedBox(height: rh(8)),
+                Text(
+                  complaintData['description']!,
+                  style: TextStyle(
+                    fontSize: rs(14),
+                    color: const Color(0xFF4A5568),
+                    height: 1.5,
+                  ),
+                ),
+              ],
             ),
             SizedBox(height: rh(16)),
 
             // Attachments
             if (complaintData['attachments'] != null &&
-                (complaintData['attachments'] as List).isNotEmpty) ...[
-              Card(
-                elevation: 0,
-                color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(rs(12)),
-                  side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.all(rw(16)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Attachments',
-                        style: TextStyle(
-                          fontSize: rs(16),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF2C3E50),
-                        ),
+                (complaintData['attachments'] as List).isNotEmpty)
+              _buildCard(
+                context,
+                rw: rw,
+                rh: rh,
+                rs: rs,
+                title: 'Attachments',
+                children: (complaintData['attachments'] as List<String>).map((
+                  file,
+                ) {
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: rh(8)),
+                    child: Container(
+                      padding: EdgeInsets.all(rw(12)),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8F9FB),
+                        borderRadius: BorderRadius.circular(rs(8)),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
-                      SizedBox(height: rh(12)),
-                      ...(complaintData['attachments'] as List<String>).map((
-                        file,
-                      ) {
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: rh(8)),
-                          child: Container(
-                            padding: EdgeInsets.all(rw(12)),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF8F9FB),
-                              borderRadius: BorderRadius.circular(rs(8)),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.image_rounded,
+                            size: rs(20),
+                            color: const Color(0xFF718096),
+                          ),
+                          SizedBox(width: rw(12)),
+                          Expanded(
+                            child: Text(
+                              file,
+                              style: TextStyle(
+                                fontSize: rs(14),
+                                color: const Color(0xFF4A5568),
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.image_rounded,
-                                  size: rs(20),
-                                  color: const Color(0xFF718096),
-                                ),
-                                SizedBox(width: rw(12)),
-                                Expanded(
-                                  child: Text(
-                                    file,
-                                    style: TextStyle(
-                                      fontSize: rs(14),
-                                      color: const Color(0xFF4A5568),
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.visibility_rounded,
-                                    size: rs(18),
-                                    color: const Color(0xFF3B82F6),
-                                  ),
-                                  onPressed: () {
-                                    // View attachment
-                                  },
-                                ),
-                              ],
-                            ),
                           ),
-                        );
-                      }).toList(),
-                    ],
-                  ),
-                ),
+                          IconButton(
+                            icon: Icon(
+                              Icons.visibility_rounded,
+                              size: rs(18),
+                              color: const Color(0xFF3B82F6),
+                            ),
+                            onPressed: () {
+                              // View attachment
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
               ),
-              SizedBox(height: rh(16)),
-            ],
+            SizedBox(height: rh(16)),
 
             // Action Buttons
-            if (complaintData['status'] == 'Pending') ...[
+            if (complaintData['status'] == 'Pending')
               Row(
                 children: [
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () {
-                        _handleResolve(context);
-                      },
+                      onPressed: () => _handleResolve(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF059669),
                         padding: EdgeInsets.symmetric(vertical: rh(14)),
@@ -274,9 +229,7 @@ class AdminComplaintDetailScreen extends StatelessWidget {
                   SizedBox(width: rw(12)),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: () {
-                        _handleDelete(context);
-                      },
+                      onPressed: () => _handleDelete(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: const Color(0xFFEF4444),
@@ -300,7 +253,6 @@ class AdminComplaintDetailScreen extends StatelessWidget {
                   ),
                 ],
               ),
-            ],
             SizedBox(height: rh(20)),
           ],
         ),
@@ -308,15 +260,49 @@ class AdminComplaintDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(
-    Responsive responsive, {
+  Widget _buildCard(
+    BuildContext context, {
+    required double Function(double) rw,
+    required double Function(double) rh,
+    required double Function(double) rs,
+    required String title,
+    required List<Widget> children,
+  }) {
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(rs(12)),
+        side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(rw(16)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: rs(16),
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF2C3E50),
+              ),
+            ),
+            SizedBox(height: rh(12)),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow({
     required IconData icon,
     required String label,
     required String value,
+    required double Function(double) rs,
+    required double Function(double) rw,
   }) {
-    double rw(double value) => responsive.fromWidth(value);
-    double rs(double value) => responsive.fromShortest(value);
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

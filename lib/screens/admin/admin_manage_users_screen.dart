@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
-import '../../utils/responsive.dart';
 
 class AdminManageUsersScreen extends StatelessWidget {
   const AdminManageUsersScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final responsive = Responsive(context);
-    double rw(double value) => responsive.fromWidth(value);
-    double rh(double value) => responsive.fromHeight(value);
-    double rs(double value) => responsive.fromShortest(value);
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final shortestSide = screenWidth < screenHeight
+        ? screenWidth
+        : screenHeight;
 
-    // Mock data - replace with actual data from backend
+    double rw(double value) => screenWidth * (value / 375);
+    double rh(double value) => screenHeight * (value / 812);
+    double rs(double value) => shortestSide * (value / 375);
+
+    // Mock data - replace with backend data
     final List<Map<String, dynamic>> users = [
       {
         'id': 'user_1',
@@ -70,7 +74,7 @@ class AdminManageUsersScreen extends StatelessWidget {
               itemCount: users.length,
               itemBuilder: (context, index) {
                 final user = users[index];
-                return _buildUserCard(context, responsive, user: user);
+                return _buildUserCard(context, rw, rh, rs, user);
               },
             ),
     );
@@ -78,13 +82,11 @@ class AdminManageUsersScreen extends StatelessWidget {
 
   Widget _buildUserCard(
     BuildContext context,
-    Responsive responsive, {
-    required Map<String, dynamic> user,
-  }) {
-    double rw(double value) => responsive.fromWidth(value);
-    double rh(double value) => responsive.fromHeight(value);
-    double rs(double value) => responsive.fromShortest(value);
-
+    double Function(double) rw,
+    double Function(double) rh,
+    double Function(double) rs,
+    Map<String, dynamic> user,
+  ) {
     final isBlocked = user['isBlocked'] == true;
 
     return Card(
@@ -168,9 +170,8 @@ class AdminManageUsersScreen extends StatelessWidget {
             ),
             Switch(
               value: !isBlocked,
-              onChanged: (value) {
-                _handleToggleBlock(context, user['id'], !value);
-              },
+              onChanged: (value) =>
+                  _handleToggleBlock(context, user['id'], !value),
               activeColor: const Color(0xFF059669),
             ),
           ],

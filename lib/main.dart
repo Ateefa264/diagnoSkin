@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/landing_screen.dart';
+import 'screens/admin/admin_dashboard_screen.dart';
 
 void main() {
   runApp(const DiagnoSkinApp());
@@ -87,7 +88,8 @@ class DiagnoSkinApp extends StatelessWidget {
           elevation: 8,
         ),
       ),
-      home: const LandingScreen(),
+      //home: const LandingScreen(),
+      home: const AdminDashboardScreen(),
     );
   }
 }

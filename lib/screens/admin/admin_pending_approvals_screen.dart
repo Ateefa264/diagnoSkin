@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../utils/responsive.dart';
 import 'admin_doctor_review_screen.dart';
 
 class AdminPendingApprovalsScreen extends StatelessWidget {
@@ -7,12 +6,17 @@ class AdminPendingApprovalsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final responsive = Responsive(context);
-    double rw(double value) => responsive.fromWidth(value);
-    double rh(double value) => responsive.fromHeight(value);
-    double rs(double value) => responsive.fromShortest(value);
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final shortestSide = screenWidth < screenHeight
+        ? screenWidth
+        : screenHeight;
 
-    // Mock data - replace with actual data from backend
+    double rw(double value) => screenWidth * (value / 375);
+    double rh(double value) => screenHeight * (value / 812);
+    double rs(double value) => shortestSide * (value / 375);
+
+    // Mock data - replace with backend data
     final List<Map<String, dynamic>> pendingDoctors = [
       {
         'name': 'Dr. Sarah Johnson',
@@ -74,22 +78,17 @@ class AdminPendingApprovalsScreen extends StatelessWidget {
               itemCount: pendingDoctors.length,
               itemBuilder: (context, index) {
                 final doctor = pendingDoctors[index];
-                return _buildDoctorCard(
-                  context,
-                  responsive,
-                  doctor: doctor,
-                  onViewDetails: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => AdminDoctorReviewScreen(
-                          doctorId: doctor['id'],
-                          doctorName: doctor['name'],
-                        ),
+                return _buildDoctorCard(context, rw, rh, rs, doctor, () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => AdminDoctorReviewScreen(
+                        doctorId: doctor['id'],
+                        doctorName: doctor['name'],
                       ),
-                    );
-                  },
-                );
+                    ),
+                  );
+                });
               },
             ),
     );
@@ -97,14 +96,12 @@ class AdminPendingApprovalsScreen extends StatelessWidget {
 
   Widget _buildDoctorCard(
     BuildContext context,
-    Responsive responsive, {
-    required Map<String, dynamic> doctor,
-    required VoidCallback onViewDetails,
-  }) {
-    double rw(double value) => responsive.fromWidth(value);
-    double rh(double value) => responsive.fromHeight(value);
-    double rs(double value) => responsive.fromShortest(value);
-
+    double Function(double) rw,
+    double Function(double) rh,
+    double Function(double) rs,
+    Map<String, dynamic> doctor,
+    VoidCallback onViewDetails,
+  ) {
     return Card(
       margin: EdgeInsets.only(bottom: rh(12)),
       elevation: 0,
