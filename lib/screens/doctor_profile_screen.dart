@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'edit_profile_screen.dart';
+import 'doctor_schedule_management_screen.dart';
+import 'doctor_settings_screen.dart';
 
 class DoctorProfileScreen extends StatefulWidget {
   const DoctorProfileScreen({super.key});
@@ -364,28 +367,44 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                       icon: Icons.edit_rounded,
                       title: 'Edit Profile',
                       color: const Color(0xFF059669),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const EditProfileScreen(isDoctor: true),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 8),
                     _buildActionButton(
                       icon: Icons.calendar_month_rounded,
                       title: 'Manage Schedule',
                       color: const Color(0xFF3B82F6),
-                      onTap: () {},
-                    ),
-                    const SizedBox(height: 8),
-                    _buildActionButton(
-                      icon: Icons.analytics_rounded,
-                      title: 'View Analytics',
-                      color: const Color(0xFF7C3AED),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const DoctorScheduleManagementScreen(),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 8),
                     _buildActionButton(
                       icon: Icons.settings_rounded,
                       title: 'Settings',
                       color: const Color(0xFF4A5568),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const DoctorSettingsScreen(),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 24),
 

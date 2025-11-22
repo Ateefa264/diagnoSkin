@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'doctor_profile_screen.dart';
 import 'doctor_notification_screen.dart';
+import 'doctor_schedule_management_screen.dart';
 //import 'appointments_screen.dart';
 //import 'chat_screen.dart';
 
@@ -211,7 +212,14 @@ class DoctorDashboardScreen extends StatelessWidget {
             description: 'Update your availability',
             color: const Color(0xFFE0E7FF),
             iconColor: const Color(0xFF4F46E5),
-            onTap: () {},
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const DoctorScheduleManagementScreen(),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           _buildQuickActionCard(
