@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'dashboard_screen.dart';
 import 'ai_scan_screen.dart';
 import 'journal.dart';
-//import 'appointments_screen.dart';
-//import 'chat_screen.dart';
+import 'book_appointment_screen.dart';
+import 'chat_list_screen.dart';
+import 'doctor_reccomentations_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -84,6 +85,19 @@ class _HomeScreenState extends State<HomeScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const AIScanScreen()),
+            );
+          } else if (index == 2) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const DoctorRecommendationPage(),
+              ),
+            );
+          } else if (index == 3) {
+            // Chat button - navigate to Chat List Screen
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ChatListScreen()),
             );
           } else if (index == 4) {
             // Journal button - navigate to Journal Screen

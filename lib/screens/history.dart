@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'aichat.dart';
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
@@ -100,7 +101,11 @@ class _HistoryPageState extends State<HistoryPage> {
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: ElevatedButton.icon(
-              onPressed: () {},
+              onPressed: () {
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const ChatScreen()));
+              },
               icon: const Icon(Icons.chat_outlined, size: 18),
               label: const Text(
                 "New Chat",

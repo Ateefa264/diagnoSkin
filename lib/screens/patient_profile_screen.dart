@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'edit_profile_screen.dart';
 
 class PatientProfileScreen extends StatefulWidget {
   const PatientProfileScreen({super.key});
@@ -247,15 +248,21 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       icon: Icons.edit_rounded,
                       title: 'Edit Profile',
                       color: const Color(0xFF7C3AED),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const EditProfileScreen(),
+                          ),
+                        );
+                      },
                     ),
-                    const SizedBox(height: 8),
-                    _buildActionButton(
-                      icon: Icons.history_rounded,
-                      title: 'Medical History',
-                      color: const Color(0xFF3B82F6),
-                      onTap: () {},
-                    ),
+                    // const SizedBox(height: 8),
+                    // _buildActionButton(
+                    //   icon: Icons.history_rounded,
+                    //   title: 'Medical History',
+                    //   color: const Color(0xFF3B82F6),
+                    //   onTap: () {},
+                    // ),
                     const SizedBox(height: 8),
                     _buildActionButton(
                       icon: Icons.security_rounded,

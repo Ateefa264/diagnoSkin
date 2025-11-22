@@ -3,6 +3,8 @@ import 'patient_profile_screen.dart';
 import 'aichat.dart';
 import 'reminder.dart';
 import 'history.dart';
+import 'book_appointment_screen.dart';
+import 'ai_scan_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -136,6 +138,12 @@ class DashboardScreen extends StatelessWidget {
             description: 'Take a photo for AI analysis',
             color: const Color(0xFFF3E8FF),
             iconColor: const Color(0xFF7C3AED),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const AIScanScreen()),
+              );
+            },
           ),
           const SizedBox(height: 12),
           _buildQuickActionCard(
@@ -145,6 +153,14 @@ class DashboardScreen extends StatelessWidget {
             description: 'Consult with dermatologists',
             color: const Color(0xFFDCFDF7),
             iconColor: const Color(0xFF059669),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const BookAppointmentPage(),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           _buildQuickActionCard(

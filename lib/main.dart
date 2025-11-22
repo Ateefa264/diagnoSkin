@@ -88,8 +88,8 @@ class DiagnoSkinApp extends StatelessWidget {
           elevation: 8,
         ),
       ),
-      //home: const LandingScreen(),
-      home: const AdminDashboardScreen(),
+      home: const LandingScreen(),
+      //home: const AdminDashboardScreen(),
     );
   }
 }
