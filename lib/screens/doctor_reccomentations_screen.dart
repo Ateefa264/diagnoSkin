@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'book_appointment_screen.dart';
 import 'my_appointments_screen.dart';
+import 'dashboard_screen.dart';
+import 'ai_scan_screen.dart';
+import 'journal.dart';
+import 'book_appointment_screen.dart';
+import 'chat_list_screen.dart';
+import 'doctor_reccomentations_screen.dart';
 
 class DoctorRecommendationPage extends StatefulWidget {
   const DoctorRecommendationPage({super.key});
@@ -148,29 +154,72 @@ class _DoctorRecommendationPageState extends State<DoctorRecommendationPage> {
 
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
-        selectedItemColor: const Color(0xFF4A56E2),
-        unselectedItemColor: Colors.grey,
+        onTap: (index) {
+          setState(() {
+            _selectedIndex = index;
+          });
+
+          if (index == 0) {
+            // Navigate to Dashboard
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const DashboardScreen()),
+            );
+          } else if (index == 1) {
+            // Navigate to AI Scan Screen
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const AIScanScreen()),
+            );
+          } else if (index == 2) {
+            // Navigate to Doctor Recommendation Page (current page)
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const DoctorRecommendationPage(),
+              ),
+            );
+          } else if (index == 3) {
+            // Navigate to Chat List Screen
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ChatListScreen()),
+            );
+          } else if (index == 4) {
+            // Navigate to Journal Page
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const JournalPage()),
+            );
+          }
+        },
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: Colors.white,
+        selectedItemColor: const Color(0xFF4A5568),
+        unselectedItemColor: const Color(0xFF718096),
+        selectedFontSize: 12,
+        unselectedFontSize: 12,
+        elevation: 8,
         items: const [
           BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            label: "Home",
+            icon: Icon(Icons.home_rounded),
+            label: 'Home',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.qr_code_scanner_outlined),
-            label: "Scan",
+            icon: Icon(Icons.camera_alt_rounded),
+            label: 'Scan',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.local_hospital_outlined),
-            label: "Doctors",
+            icon: Icon(Icons.calendar_today_rounded),
+            label: 'Doctors',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_outline),
-            label: "Chat",
+            icon: Icon(Icons.chat_bubble_rounded),
+            label: 'Chat',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.book_outlined),
-            label: "Journal",
+            icon: Icon(Icons.book_rounded),
+            label: 'Journal',
           ),
         ],
       ),

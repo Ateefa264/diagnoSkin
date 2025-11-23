@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'loading_screen.dart';
+import 'dashboard_screen.dart';
+import 'ai_scan_screen.dart';
+import 'journal.dart';
+import 'book_appointment_screen.dart';
+import 'chat_list_screen.dart';
+import 'doctor_reccomentations_screen.dart';
 
 class AIScanScreen extends StatefulWidget {
   const AIScanScreen({super.key});
@@ -12,6 +18,7 @@ class AIScanScreen extends StatefulWidget {
 
 class _AIScanScreenState extends State<AIScanScreen> {
   int _selectedIndex = 1;
+
   File? _selectedImage;
   final ImagePicker _picker = ImagePicker();
 
@@ -231,30 +238,81 @@ class _AIScanScreenState extends State<AIScanScreen> {
 
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
-        selectedItemColor: const Color(0xFF4A56E2),
-        unselectedItemColor: Colors.grey,
-        showUnselectedLabels: true,
+        onTap: (index) {
+          if (index == 0) {
+            // Navigate to Dashboard
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const DashboardScreen()),
+            );
+          }
+          if (index == 1) {
+            // Scan button - navigate to AI Scan Screen
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const AIScanScreen()),
+            );
+            if (index == 0) {
+              // Navigate to Dashboard
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const DashboardScreen(),
+                ),
+              );
+            }
+          } else if (index == 2) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const DoctorRecommendationPage(),
+              ),
+            );
+          } else if (index == 3) {
+            // Chat button - navigate to Chat List Screen
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const ChatListScreen()),
+            );
+          } else if (index == 4) {
+            // Journal button - navigate to Journal Screen
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const JournalPage()),
+            );
+          } else {
+            setState(() {
+              _selectedIndex = index;
+            });
+          }
+        },
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: Colors.white,
+        selectedItemColor: const Color(0xFF4A5568),
+        unselectedItemColor: const Color(0xFF718096),
+        selectedFontSize: 12,
+        unselectedFontSize: 12,
+        elevation: 8,
         items: const [
           BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            label: "Home",
+            icon: Icon(Icons.home_rounded),
+            label: 'Home',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.qr_code_scanner_outlined),
-            label: "Scan",
+            icon: Icon(Icons.camera_alt_rounded),
+            label: 'Scan',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.local_hospital_outlined),
-            label: "Doctors",
+            icon: Icon(Icons.calendar_today_rounded),
+            label: 'Doctors',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_outline),
-            label: "Chat",
+            icon: Icon(Icons.chat_bubble_rounded),
+            label: 'Chat',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.book_outlined),
-            label: "Journal",
+            icon: Icon(Icons.book_rounded),
+            label: 'Journal',
           ),
         ],
       ),

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
-class MyAppointmentsPage extends StatelessWidget {
+class MyAppointmentsPage extends StatefulWidget {
   const MyAppointmentsPage({super.key});
 
-  final List<Map<String, dynamic>> appointments = const [
+  @override
+  State<MyAppointmentsPage> createState() => _MyAppointmentsPageState();
+}
+
+class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
+  List<Map<String, dynamic>> appointments = [
     {
       "name": "Dr. Sarah Johnson",
       "specialty": "Dermatologist",
@@ -53,6 +58,70 @@ class MyAppointmentsPage extends StatelessWidget {
     if (type == "Video Call") return Icons.videocam_outlined;
     if (type == "Chat Consultation") return Icons.chat_outlined;
     return Icons.wifi_calling_3_outlined;
+  }
+
+  void _showRatingDialog(int index) async {
+    int selected = (appointments[index]['rating'] as int?) ?? 0;
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            return AlertDialog(
+              title: Text('Rate ${appointments[index]['name']}'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('How would you rate your consultation?'),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (i) {
+                      final starIndex = i + 1;
+                      return IconButton(
+                        onPressed: () =>
+                            setStateDialog(() => selected = starIndex),
+                        icon: Icon(
+                          Icons.star,
+                          color: selected >= starIndex
+                              ? Colors.amber
+                              : Colors.grey,
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    if (selected == 0) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Please select a rating')),
+                      );
+                      return;
+                    }
+                    setState(() {
+                      appointments[index]['rating'] = selected;
+                    });
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Rating submitted')),
+                    );
+                  },
+                  child: const Text('Submit'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -154,7 +223,7 @@ class MyAppointmentsPage extends StatelessWidget {
                           ),
                         ),
 
-                        // Status Button + Price
+                        // Status Button + Price + Rating/Action
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
@@ -167,12 +236,9 @@ class MyAppointmentsPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 6),
 
-                            // 🔵 STATUS BUTTON
+                            // STATUS BUTTON
                             InkWell(
                               onTap: () {
-                                // TODO: action on tap
-                                // For example:
-                                // Navigator.push(context, MaterialPageRoute(builder: (_) => AppointmentDetailPage(appt)));
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text("${appt["status"]} tapped"),
@@ -200,6 +266,36 @@ class MyAppointmentsPage extends StatelessWidget {
                                 ),
                               ),
                             ),
+
+                            const SizedBox(height: 8),
+
+                            // Rating or Rate action for completed
+                            if (appt["status"] == "Completed") ...[
+                              if (appt.containsKey('rating') &&
+                                  appt['rating'] != null) ...[
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.star,
+                                      color: Colors.amber,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '${appt['rating']}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ] else ...[
+                                OutlinedButton(
+                                  onPressed: () => _showRatingDialog(index),
+                                  child: const Text('Rate'),
+                                ),
+                              ],
+                            ],
                           ],
                         ),
                       ],

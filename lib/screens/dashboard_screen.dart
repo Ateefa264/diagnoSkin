@@ -6,6 +6,8 @@ import 'history.dart';
 import 'book_appointment_screen.dart';
 import 'ai_scan_screen.dart';
 import 'recommendations_screen.dart';
+import 'help_support_screen.dart';
+import 'privacy_security_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -209,6 +211,40 @@ class DashboardScreen extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const ChatScreen()),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          _buildQuickActionCard(
+            context,
+            icon: Icons.privacy_tip_rounded,
+            title: 'Privacy & Security',
+            description: 'Manage data and security settings',
+            color: const Color(0xFFF0F9FF),
+            iconColor: const Color(0xFF0369A1),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PrivacySecurityPage(),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          _buildQuickActionCard(
+            context,
+            icon: Icons.help_outline_rounded,
+            title: 'Help & Support',
+            description: 'Get help or contact support',
+            color: const Color(0xFFF7FEE7),
+            iconColor: const Color(0xFF15803D),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const HelpSupportPage(),
+                ),
               );
             },
           ),

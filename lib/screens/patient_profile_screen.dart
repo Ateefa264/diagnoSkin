@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'edit_profile_screen.dart';
+import 'help_support_screen.dart';
+import 'privacy_security_screen.dart';
 
 class PatientProfileScreen extends StatefulWidget {
   const PatientProfileScreen({super.key});
@@ -268,14 +270,26 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       icon: Icons.security_rounded,
                       title: 'Privacy & Security',
                       color: const Color(0xFF059669),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PrivacySecurityPage(),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 8),
                     _buildActionButton(
                       icon: Icons.help_rounded,
                       title: 'Help & Support',
                       color: const Color(0xFFD97706),
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const HelpSupportPage(),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 24),
 
