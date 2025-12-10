@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'complaint_submission_screen.dart';
+import '../patient/complaint_submission_screen.dart';
 
 class HelpSupportPage extends StatelessWidget {
   const HelpSupportPage({super.key});

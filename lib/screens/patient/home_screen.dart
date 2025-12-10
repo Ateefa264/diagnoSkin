@@ -4,7 +4,7 @@ import 'ai_scan_screen.dart';
 import 'journal.dart';
 import 'book_appointment_screen.dart';
 import 'chat_list_screen.dart';
-import 'doctor_reccomentations_screen.dart';
+import '../Doctor/doctor_reccomentations_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});

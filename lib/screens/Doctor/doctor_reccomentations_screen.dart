@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'book_appointment_screen.dart';
-import 'my_appointments_screen.dart';
-import 'dashboard_screen.dart';
-import 'ai_scan_screen.dart';
-import 'journal.dart';
-import 'book_appointment_screen.dart';
-import 'chat_list_screen.dart';
+import '../patient/book_appointment_screen.dart';
+import '../patient/my_appointments_screen.dart';
+import '../patient/dashboard_screen.dart';
+import '../patient/ai_scan_screen.dart';
+import '../patient/journal.dart';
+import '../patient/book_appointment_screen.dart';
+import '../patient/chat_list_screen.dart';
 import 'doctor_reccomentations_screen.dart';
 
 class DoctorRecommendationPage extends StatefulWidget {

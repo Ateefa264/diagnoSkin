@@ -6,8 +6,8 @@ import 'history.dart';
 import 'book_appointment_screen.dart';
 import 'ai_scan_screen.dart';
 import 'recommendations_screen.dart';
-import 'help_support_screen.dart';
-import 'privacy_security_screen.dart';
+import '../privacy&help/help_support_screen.dart';
+import '../privacy&help/privacy_security_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});

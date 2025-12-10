@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
-import 'edit_profile_screen.dart';
-import 'help_support_screen.dart';
-import 'privacy_security_screen.dart';
+import '../patient/edit_profile_screen.dart';
+import 'doctor_schedule_management_screen.dart';
+import 'doctor_settings_screen.dart';
 
-class PatientProfileScreen extends StatefulWidget {
-  const PatientProfileScreen({super.key});
+class DoctorProfileScreen extends StatefulWidget {
+  const DoctorProfileScreen({super.key});
 
   @override
-  State<PatientProfileScreen> createState() => _PatientProfileScreenState();
+  State<DoctorProfileScreen> createState() => _DoctorProfileScreenState();
 }
 
-class _PatientProfileScreenState extends State<PatientProfileScreen> {
+class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -24,7 +24,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                 width: double.infinity,
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFF4A5568), Color(0xFF6B7280)],
+                    colors: [Color(0xFF2C3E50), Color(0xFF4A5568)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -65,6 +65,25 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF7C3AED).withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          'Provider Portal',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFFDDD6FE),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 24),
                       // Profile Avatar
                       Stack(
@@ -83,11 +102,11 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                             ),
                             child: const CircleAvatar(
                               radius: 50,
-                              backgroundColor: Color(0xFFE6E9F4),
+                              backgroundColor: Color(0xFFDCFDF7),
                               child: Icon(
                                 Icons.person_rounded,
                                 size: 50,
-                                color: Color(0xFF4A5568),
+                                color: Color(0xFF059669),
                               ),
                             ),
                           ),
@@ -97,7 +116,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF7C3AED),
+                                color: const Color(0xFF059669),
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: Colors.white,
@@ -105,7 +124,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                                 ),
                               ),
                               child: const Icon(
-                                Icons.camera_alt_rounded,
+                                Icons.verified_rounded,
                                 size: 16,
                                 color: Colors.white,
                               ),
@@ -115,7 +134,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       ),
                       const SizedBox(height: 16),
                       const Text(
-                        'Sarah Johnson',
+                        'Dr. Michael Chen',
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w600,
@@ -123,15 +142,34 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text(
+                          'Dermatologist',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
                       const Text(
-                        'sarah.johnson@email.com',
+                        'dr.chen@diagnoskin.com',
                         style: TextStyle(fontSize: 14, color: Colors.white70),
                       ),
                       const SizedBox(height: 20),
                       // Stats Row
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
+                          horizontal: 16,
                           vertical: 16,
                         ),
                         decoration: BoxDecoration(
@@ -141,19 +179,19 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildStatItem('12', 'Scans'),
+                            _buildStatItem('247', 'Patients'),
                             Container(
                               height: 30,
                               width: 1,
                               color: Colors.white30,
                             ),
-                            _buildStatItem('5', 'Appointments'),
+                            _buildStatItem('4.9', 'Rating'),
                             Container(
                               height: 30,
                               width: 1,
                               color: Colors.white30,
                             ),
-                            _buildStatItem('8.5', 'Health Score'),
+                            _buildStatItem('12', 'Years Exp'),
                           ],
                         ),
                       ),
@@ -169,9 +207,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 8),
-                    // Personal Information
+                    // Professional Information
                     const Text(
-                      'Personal Information',
+                      'Professional Information',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
@@ -180,39 +218,63 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                     ),
                     const SizedBox(height: 12),
                     _buildInfoCard(
+                      icon: Icons.school_rounded,
+                      title: 'Medical Degree',
+                      value: 'MD, Harvard Medical School',
+                    ),
+                    const SizedBox(height: 8),
+                    _buildInfoCard(
+                      icon: Icons.workspace_premium_rounded,
+                      title: 'Specialization',
+                      value: 'Dermatology & Cosmetic Medicine',
+                    ),
+                    const SizedBox(height: 8),
+                    _buildInfoCard(
                       icon: Icons.badge_rounded,
-                      title: 'Full Name',
-                      value: 'Sarah Johnson',
+                      title: 'License Number',
+                      value: 'DRM-45892-NY',
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
-                      icon: Icons.email_rounded,
-                      title: 'Email',
-                      value: 'sarah.johnson@email.com',
+                      icon: Icons.calendar_today_rounded,
+                      title: 'Years of Experience',
+                      value: '12 Years',
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
-                      icon: Icons.phone_rounded,
-                      title: 'Phone',
-                      value: '+1 (555) 123-4567',
-                    ),
-                    const SizedBox(height: 8),
-                    _buildInfoCard(
-                      icon: Icons.cake_rounded,
-                      title: 'Date of Birth',
-                      value: 'March 15, 1992',
-                    ),
-                    const SizedBox(height: 8),
-                    _buildInfoCard(
-                      icon: Icons.bloodtype_rounded,
-                      title: 'Blood Type',
-                      value: 'A+',
+                      icon: Icons.location_on_rounded,
+                      title: 'Practice Location',
+                      value: 'New York Dermatology Center',
                     ),
                     const SizedBox(height: 24),
 
-                    // Medical Preferences
+                    // Expertise Areas
                     const Text(
-                      'Medical Preferences',
+                      'Areas of Expertise',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF2C3E50),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _buildExpertiseChip('Acne Treatment'),
+                        _buildExpertiseChip('Skin Cancer'),
+                        _buildExpertiseChip('Eczema & Psoriasis'),
+                        _buildExpertiseChip('Cosmetic Dermatology'),
+                        _buildExpertiseChip('Laser Therapy'),
+                        _buildExpertiseChip('Anti-Aging'),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Availability Settings
+                    const Text(
+                      'Availability Settings',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
@@ -221,27 +283,82 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                     ),
                     const SizedBox(height: 12),
                     _buildPreferenceCard(
-                      icon: Icons.notifications_active_rounded,
-                      title: 'Reminder Notifications',
-                      subtitle: 'Get notified about skincare routines',
+                      icon: Icons.schedule_rounded,
+                      title: 'Available for Consultations',
+                      subtitle: 'Accept new patient appointments',
                       value: true,
                       onChanged: (value) {},
                     ),
                     const SizedBox(height: 8),
                     _buildPreferenceCard(
-                      icon: Icons.calendar_today_rounded,
-                      title: 'Appointment Reminders',
-                      subtitle: '24 hours before appointments',
+                      icon: Icons.video_call_rounded,
+                      title: 'Video Consultations',
+                      subtitle: 'Enable telemedicine appointments',
                       value: true,
                       onChanged: (value) {},
                     ),
                     const SizedBox(height: 8),
                     _buildPreferenceCard(
-                      icon: Icons.insights_rounded,
-                      title: 'Weekly Health Reports',
-                      subtitle: 'Receive weekly skin health analysis',
-                      value: false,
+                      icon: Icons.chat_bubble_rounded,
+                      title: 'Chat Support',
+                      subtitle: 'Accept patient messages',
+                      value: true,
                       onChanged: (value) {},
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Quick Stats
+                    const Text(
+                      'This Week',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF2C3E50),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildStatCard(
+                            icon: Icons.people_rounded,
+                            value: '18',
+                            label: 'Appointments',
+                            color: const Color(0xFF7C3AED),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildStatCard(
+                            icon: Icons.chat_rounded,
+                            value: '42',
+                            label: 'Consultations',
+                            color: const Color(0xFF3B82F6),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildStatCard(
+                            icon: Icons.star_rounded,
+                            value: '4.9',
+                            label: 'Avg Rating',
+                            color: const Color(0xFFD97706),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildStatCard(
+                            icon: Icons.schedule_rounded,
+                            value: '28h',
+                            label: 'Active Hours',
+                            color: const Color(0xFF059669),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 24),
 
@@ -249,44 +366,42 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                     _buildActionButton(
                       icon: Icons.edit_rounded,
                       title: 'Edit Profile',
-                      color: const Color(0xFF7C3AED),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const EditProfileScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    // const SizedBox(height: 8),
-                    // _buildActionButton(
-                    //   icon: Icons.history_rounded,
-                    //   title: 'Medical History',
-                    //   color: const Color(0xFF3B82F6),
-                    //   onTap: () {},
-                    // ),
-                    const SizedBox(height: 8),
-                    _buildActionButton(
-                      icon: Icons.security_rounded,
-                      title: 'Privacy & Security',
                       color: const Color(0xFF059669),
                       onTap: () {
-                        Navigator.of(context).push(
+                        Navigator.push(
+                          context,
                           MaterialPageRoute(
-                            builder: (_) => const PrivacySecurityPage(),
+                            builder: (context) =>
+                                const EditProfileScreen(isDoctor: true),
                           ),
                         );
                       },
                     ),
                     const SizedBox(height: 8),
                     _buildActionButton(
-                      icon: Icons.help_rounded,
-                      title: 'Help & Support',
-                      color: const Color(0xFFD97706),
+                      icon: Icons.calendar_month_rounded,
+                      title: 'Manage Schedule',
+                      color: const Color(0xFF3B82F6),
                       onTap: () {
-                        Navigator.of(context).push(
+                        Navigator.push(
+                          context,
                           MaterialPageRoute(
-                            builder: (_) => const HelpSupportPage(),
+                            builder: (context) =>
+                                const DoctorScheduleManagementScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _buildActionButton(
+                      icon: Icons.settings_rounded,
+                      title: 'Settings',
+                      color: const Color(0xFF4A5568),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const DoctorSettingsScreen(),
                           ),
                         );
                       },
@@ -377,10 +492,10 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFE6E9F4),
+                color: const Color(0xFFDCFDF7),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icon, size: 20, color: const Color(0xFF4A5568)),
+              child: Icon(icon, size: 20, color: const Color(0xFF059669)),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -412,6 +527,25 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     );
   }
 
+  Widget _buildExpertiseChip(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE6E9F4),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFD6DBF0)),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 13,
+          color: Color(0xFF4A5568),
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
   Widget _buildPreferenceCard({
     required IconData icon,
     required String title,
@@ -433,10 +567,10 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3E8FF),
+                color: const Color(0xFFDCFDF7),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icon, size: 20, color: const Color(0xFF7C3AED)),
+              child: Icon(icon, size: 20, color: const Color(0xFF059669)),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -465,7 +599,53 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
             Switch(
               value: value,
               onChanged: onChanged,
-              activeColor: const Color(0xFF7C3AED),
+              activeColor: const Color(0xFF059669),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatCard({
+    required IconData icon,
+    required String value,
+    required String label,
+    required Color color,
+  }) {
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 24, color: color),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF718096)),
+              textAlign: TextAlign.center,
             ),
           ],
         ),

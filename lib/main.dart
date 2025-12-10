@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'screens/landing_screen.dart';
+import 'screens/authentication/landing_screen.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
 
 void main() {
