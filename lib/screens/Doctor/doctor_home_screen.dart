@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'doctor_profile_screen.dart';
 import 'doctor_notification_screen.dart';
 import 'doctor_schedule_management_screen.dart';
+import 'doctor_chat_screen.dart';
 //import 'appointments_screen.dart';
 //import 'chat_screen.dart';
 
@@ -17,8 +18,8 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
 
   final List<Widget> _screens = [
     const DoctorDashboardScreen(),
-    //const AppointmentsScreen(),
-    //const ChatScreen(),
+    const DoctorScheduleManagementScreen(),
+    const DoctorChatScreen(),
     const DoctorNotificationsScreen(),
   ];
 
