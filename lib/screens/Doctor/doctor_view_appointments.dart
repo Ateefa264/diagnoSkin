@@ -14,9 +14,9 @@ class _DoctorViewAppointmentsPageState
     {
       "patient": "Sarah Johnson",
       "reason": "Follow-up",
-      "date": "Jan 18, 2026",
+      "date": "Dec 11, 2025",
       "time": "10:00 AM",
-      "type": "Video Consultation",
+      "type": "Consultation",
       "fee": 0,
       "status": "Upcoming",
       "image": "assets/patient1.png",
@@ -24,23 +24,23 @@ class _DoctorViewAppointmentsPageState
     {
       "patient": "Michael Brown",
       "reason": "Follow-up",
-      "date": "Jan 10, 2026",
+      "date": "Dec 10, 2025",
       "time": "11:30 AM",
-      "type": "In-person",
+      "type": "Consultation",
       "fee": 0,
-      "status": "Upcoming",
+      "status": "Completed",
       "image": "assets/patient2.png",
     },
-    {
-      "patient": "Emma Wilson",
-      "reason": "Initial Consultation",
-      "date": "Dec 5, 2025",
-      "time": "02:00 PM",
-      "type": "Video Call",
-      "fee": 0,
-      "status": "Cancelled",
-      "image": "assets/patient3.png",
-    },
+    // {
+    //   "patient": "Emma Wilson",
+    //   "reason": "Initial Consultation",
+    //   "date": "Dec 5, 2025",
+    //   "time": "02:00 PM",
+    //   "type": "Video Call",
+    //   "fee": 0,
+    //   "status": "Cancelled",
+    //   "image": "assets/patient3.png",
+    // },
   ];
 
   Color statusColor(String status) {

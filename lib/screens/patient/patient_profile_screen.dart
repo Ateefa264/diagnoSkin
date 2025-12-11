@@ -1,3 +1,5 @@
+import 'package:diagnoskin/screens/authentication/landing_screen.dart';
+import 'package:diagnoskin/screens/patient/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'edit_profile_screen.dart';
 import '../privacy&help/help_support_screen.dart';
@@ -297,7 +299,14 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () {},
+                        onPressed: () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const LandingScreen(), // Replace with your actual home screen class
+                            ),
+                          );
+                        },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFFEF4444),
@@ -328,6 +337,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
+
                   ],
                 ),
               ),

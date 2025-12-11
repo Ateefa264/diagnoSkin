@@ -289,14 +289,14 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                       value: true,
                       onChanged: (value) {},
                     ),
-                    const SizedBox(height: 8),
-                    _buildPreferenceCard(
-                      icon: Icons.video_call_rounded,
-                      title: 'Video Consultations',
-                      subtitle: 'Enable telemedicine appointments',
-                      value: true,
-                      onChanged: (value) {},
-                    ),
+                    // const SizedBox(height: 8),
+                    // _buildPreferenceCard(
+                    //   icon: Icons.video_call_rounded,
+                    //   title: 'Video Consultations',
+                    //   subtitle: 'Enable telemedicine appointments',
+                    //   value: true,
+                    //   onChanged: (value) {},
+                    // ),
                     const SizedBox(height: 8),
                     _buildPreferenceCard(
                       icon: Icons.chat_bubble_rounded,
@@ -446,6 +446,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                   ],
                 ),
               ),
+            
             ],
           ),
         ),

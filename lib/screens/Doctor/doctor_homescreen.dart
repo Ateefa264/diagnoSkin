@@ -133,7 +133,7 @@ class DoctorDashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'You have 5 appointments today',
+            'You have 1 appointments today',
             style: TextStyle(fontSize: 16, color: Color(0xFF718096)),
           ),
           const SizedBox(height: 24),
@@ -144,7 +144,7 @@ class DoctorDashboardScreen extends StatelessWidget {
               Expanded(
                 child: _buildStatCard(
                   icon: Icons.people_rounded,
-                  value: '247',
+                  value: '2',
                   label: 'Total Patients',
                   color: const Color(0xFF7C3AED),
                 ),
@@ -166,7 +166,7 @@ class DoctorDashboardScreen extends StatelessWidget {
               Expanded(
                 child: _buildStatCard(
                   icon: Icons.calendar_today_rounded,
-                  value: '18',
+                  value: '1',
                   label: 'This Week',
                   color: const Color(0xFF3B82F6),
                 ),
@@ -175,7 +175,7 @@ class DoctorDashboardScreen extends StatelessWidget {
               Expanded(
                 child: _buildStatCard(
                   icon: Icons.schedule_rounded,
-                  value: '28h',
+                  value: '4h',
                   label: 'Active Hours',
                   color: const Color(0xFF059669),
                 ),
@@ -251,18 +251,18 @@ class DoctorDashboardScreen extends StatelessWidget {
           _buildAppointmentCard(
             patientName: 'Sarah Johnson',
             time: '10:00 AM',
-            type: 'Video Consultation',
+            type: 'Consultation',
             status: 'Upcoming',
             statusColor: const Color(0xFF3B82F6),
           ),
-          const SizedBox(height: 8),
-          _buildAppointmentCard(
-            patientName: 'Michael Brown',
-            time: '11:30 AM',
-            type: 'Follow-up',
-            status: 'Upcoming',
-            statusColor: const Color(0xFF3B82F6),
-          ),
+          // const SizedBox(height: 8),
+          // _buildAppointmentCard(
+          //   patientName: 'Michael Brown',
+          //   time: '11:30 AM',
+          //   type: 'Follow-up',
+          //   status: 'Upcoming',
+          //   statusColor: const Color(0xFF3B82F6),
+          // ),
           const SizedBox(height: 8),
           _buildAppointmentCard(
             patientName: 'Emma Wilson',

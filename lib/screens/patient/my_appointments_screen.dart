@@ -12,10 +12,10 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     {
       "name": "Dr. Michael Chen",
       "specialty": "Dermatologist",
-      "date": "Dec 13, 2025",
-      "time": "10:30 PM",
+      "date": "Dec 11, 2025",
+      "time": "10:00 PM",
       "type": "Chat Consultation",
-      "price": 100,
+      "price": 180,
       "status": "Upcoming",
       "image": "assets/doctor2.png",
     },
@@ -28,16 +28,6 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
       "price": 150,
       "status": "Completed",
       "image": "assets/doctor1.png",
-    },
-    {
-      "name": "Dr. Emily Rodriguez",
-      "specialty": "Cosmetic Dermatologist",
-      "date": "Dec 22, 2024",
-      "time": "12:00 PM",
-      "type": "Video Call",
-      "price": 120,
-      "status": "Cancelled",
-      "image": "assets/doctor3.png",
     },
   ];
 

@@ -17,43 +17,41 @@ class JournalPage extends StatefulWidget {
 class _JournalPageState extends State<JournalPage> {
   int _selectedIndex = 4; // Journal tab active
 
-  // ✅ Journal entries stored in a list
-  final List<Map<String, dynamic>> _journalEntries = [
-    {
-      "title": "Skin feeling better",
-      "subtitle": "Today",
-      "description":
-          "Applied the new moisturizer recommended by Dr. Johnson. The irritation on my cheek has reduced significantly. Will continue this routine.",
-      "tags": ["Mild redness"],
-      "iconColor": Colors.green,
-    },
-    {
-      "title": "Morning routine update",
-      "subtitle": "Yesterday",
-      "description":
-          "Started using the gentle cleanser. Skin feels less tight after washing. No new breakouts observed.",
-      "tags": [],
-      "iconColor": Colors.green,
-    },
-    {
-      "title": "Noticed some irritation",
-      "subtitle": "3 days ago",
-      "description":
-          "Small patch of redness appeared on my left cheek. Not sure what triggered it. Will monitor closely.",
-      "tags": ["Redness", "Slight itching"],
-      "iconColor": Colors.amber,
-    },
-  ];
+  // In-memory journal entries
+  final List<Map<String, dynamic>> _journalEntries = [];
 
   void _onItemTapped(int index) {
     setState(() {
       _selectedIndex = index;
     });
+
+    Widget destination = const DashboardScreen();
+    switch (index) {
+      case 0:
+        destination = const DashboardScreen();
+        break;
+      case 1:
+        destination = const AIScanScreen();
+        break;
+      case 2:
+        destination = const DoctorRecommendationPage();
+        break;
+      case 3:
+        destination = const ChatListScreen();
+        break;
+      case 4:
+        destination = const JournalPage();
+        break;
+    }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => destination),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // ✅ Responsive sizing using MediaQuery
     final double screenWidth = MediaQuery.of(context).size.width;
     final double horizontalPadding = screenWidth * 0.04;
     final double titleFontSize = screenWidth < 400 ? 16 : 18;
@@ -108,12 +106,11 @@ class _JournalPageState extends State<JournalPage> {
             padding: const EdgeInsets.only(right: 16),
             child: ElevatedButton.icon(
               onPressed: () async {
-                final result = await Navigator.of(context)
-                    .push<Map<String, dynamic>>(
-                      MaterialPageRoute(
-                        builder: (_) => const AddJournalEntryPage(),
-                      ),
-                    );
+                final result = await Navigator.of(context).push<Map<String, dynamic>>(
+                  MaterialPageRoute(
+                    builder: (_) => const AddJournalEntryPage(),
+                  ),
+                );
                 if (result != null) {
                   setState(() {
                     _journalEntries.insert(0, result);
@@ -137,19 +134,13 @@ class _JournalPageState extends State<JournalPage> {
         ],
       ),
       body: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: horizontalPadding,
-          vertical: 10,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               "Health Journal",
-              style: TextStyle(
-                fontSize: titleFontSize,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: titleFontSize, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
             Container(
@@ -177,103 +168,45 @@ class _JournalPageState extends State<JournalPage> {
                       ),
                     ),
                   ),
-                  // const Expanded(
-                  //   child: Center(
-                  //     child: Text(
-                  //       "Insights",
-                  //       style: TextStyle(
-                  //         color: Colors.grey,
-                  //         fontWeight: FontWeight.w500,
-                  //       ),
-                  //     ),
-                  //   ),
-                  // ),
                 ],
               ),
             ),
             const SizedBox(height: 16),
             Expanded(
-              child: ListView.builder(
-                itemCount: _journalEntries.length,
-                itemBuilder: (context, index) {
-                  final entry = _journalEntries[index];
-                  return JournalCard(
-                    title: entry["title"],
-                    subtitle: entry["subtitle"],
-                    description: entry["description"],
-                    tags: List<String>.from(entry["tags"]),
-                    iconColor: entry["iconColor"],
-                    onEdit: () async {
-                      final result = await Navigator.of(context)
-                          .push<Map<String, dynamic>>(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  AddJournalEntryPage(initialEntry: entry),
-                            ),
-                          );
-                      if (result != null) {
-                        setState(() {
-                          _journalEntries[index] = result;
-                        });
-                      }
-                    },
-                  );
-                },
-              ),
+              child: _journalEntries.isEmpty
+                  ? const Center(child: Text("No journal entries yet."))
+                  : ListView.builder(
+                      itemCount: _journalEntries.length,
+                      itemBuilder: (context, index) {
+                        final entry = _journalEntries[index];
+                        return JournalCard(
+                          title: entry["title"],
+                          subtitle: entry["subtitle"],
+                          description: entry["description"],
+                          tags: List<String>.from(entry["tags"]),
+                          iconColor: entry["iconColor"],
+                          onEdit: () async {
+                            final result = await Navigator.of(context).push<Map<String, dynamic>>(
+                              MaterialPageRoute(
+                                builder: (_) => AddJournalEntryPage(initialEntry: entry),
+                              ),
+                            );
+                            if (result != null) {
+                              setState(() {
+                                _journalEntries[index] = result;
+                              });
+                            }
+                          },
+                        );
+                      },
+                    ),
             ),
           ],
         ),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
-        onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-
-          if (index == 0) {
-            // Navigate to Dashboard
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const DashboardScreen()),
-            );
-          } else if (index == 1) {
-            // Navigate to AI Scan Screen
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const AIScanScreen()),
-            );
-            if (index == 0) {
-              // Navigate to Dashboard
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const DashboardScreen(),
-                ),
-              );
-            }
-          } else if (index == 2) {
-            // Navigate to Doctor Recommendation Page (current page)
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const DoctorRecommendationPage(),
-              ),
-            );
-          } else if (index == 3) {
-            // Navigate to Chat List Screen
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const ChatListScreen()),
-            );
-          } else if (index == 4) {
-            // Navigate to Journal Page
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const JournalPage()),
-            );
-          }
-        },
+        onTap: _onItemTapped,
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.white,
         selectedItemColor: const Color(0xFF4A5568),
@@ -282,33 +215,18 @@ class _JournalPageState extends State<JournalPage> {
         unselectedFontSize: 12,
         elevation: 8,
         items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.camera_alt_rounded),
-            label: 'Scan',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.calendar_today_rounded),
-            label: 'Doctors',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_rounded),
-            label: 'Chat',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.book_rounded),
-            label: 'Journal',
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Home'),
+          BottomNavigationBarItem(icon: Icon(Icons.camera_alt_rounded), label: 'Scan'),
+          BottomNavigationBarItem(icon: Icon(Icons.calendar_today_rounded), label: 'Doctors'),
+          BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_rounded), label: 'Chat'),
+          BottomNavigationBarItem(icon: Icon(Icons.book_rounded), label: 'Journal'),
         ],
       ),
     );
   }
 }
 
-// ✅ Reusable JournalCard widget
+// Reusable JournalCard
 class JournalCard extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -338,13 +256,7 @@ class JournalCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 2,
-            blurRadius: 8,
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.grey.withOpacity(0.1), spreadRadius: 2, blurRadius: 8)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,21 +266,11 @@ class JournalCard extends StatelessWidget {
               Icon(Icons.check_circle, color: iconColor),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: textSize + 2,
-                  ),
-                ),
+                child: Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: textSize + 2)),
               ),
               GestureDetector(
                 onTap: onEdit,
-                child: const Icon(
-                  Icons.edit_outlined,
-                  size: 20,
-                  color: Colors.grey,
-                ),
+                child: const Icon(Icons.edit_outlined, size: 20, color: Colors.grey),
               ),
             ],
           ),
@@ -376,45 +278,21 @@ class JournalCard extends StatelessWidget {
           Row(
             children: [
               const SizedBox(width: 28),
-              Text(
-                subtitle,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
+              Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.grey)),
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            description,
-            style: TextStyle(
-              fontSize: textSize,
-              color: Colors.black87,
-              height: 1.4,
-            ),
-          ),
+          Text(description, style: TextStyle(fontSize: textSize, color: Colors.black87, height: 1.4)),
           if (tags.isNotEmpty) ...[
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               children: tags
-                  .map(
-                    (tag) => Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE9EDF4),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        tag,
-                        style: TextStyle(
-                          fontSize: textSize,
-                          color: Colors.black87,
-                        ),
-                      ),
-                    ),
-                  )
+                  .map((tag) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: const Color(0xFFE9EDF4), borderRadius: BorderRadius.circular(20)),
+                        child: Text(tag, style: TextStyle(fontSize: textSize, color: Colors.black87)),
+                      ))
                   .toList(),
             ),
           ],

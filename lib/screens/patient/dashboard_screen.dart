@@ -124,23 +124,23 @@ class DashboardScreen extends StatelessWidget {
               );
             },
           ),
-          const SizedBox(height: 12),
-          _buildQuickActionCard(
-            context,
-            icon: Icons.calendar_today_rounded,
-            title: 'Book Appointment',
-            description: 'Consult with dermatologists',
-            color: const Color(0xFFDCFDF7),
-            iconColor: const Color(0xFF059669),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const BookAppointmentPage(),
-                ),
-              );
-            },
-          ),
+          // const SizedBox(height: 12),
+          // _buildQuickActionCard(
+          //   context,
+          //   icon: Icons.calendar_today_rounded,
+          //   title: 'Book Appointment',
+          //   description: 'Consult with dermatologists',
+          //   color: const Color(0xFFDCFDF7),
+          //   iconColor: const Color(0xFF059669),
+          //   onTap: () {
+          //     Navigator.push(
+          //       context,
+          //       MaterialPageRoute(
+          //         builder: (context) => const BookAppointmentPage(),
+          //       ),
+          //     );
+          //   },
+          // ),
           const SizedBox(height: 12),
           _buildQuickActionCard(
             context,
