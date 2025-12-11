@@ -166,38 +166,6 @@ class _RemindersPageState extends State<RemindersPage> {
           backgroundColor: const Color(0xFF4A56E2),
         ),
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selectedIndex,
-        onTap: onNavTapped,
-        selectedItemColor: const Color(0xFF4A56E2),
-        unselectedItemColor: Colors.grey,
-        type: BottomNavigationBarType.fixed,
-        iconSize: w * 0.065,
-        selectedFontSize: 13 * fontScale,
-        unselectedFontSize: 12 * fontScale,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.qr_code_scanner_outlined),
-            label: 'Scan',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.local_hospital_outlined),
-            label: 'Doctors',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_outline),
-            label: 'Chat',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.book_outlined),
-            label: 'Journal',
-          ),
-        ],
-      ),
     );
   }
 }

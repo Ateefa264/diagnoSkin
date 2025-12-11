@@ -172,34 +172,34 @@ class ChatDetailScreen extends StatelessWidget {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => CallScreen(doctorName: doctorName),
-                ),
-              );
-            },
-            icon: Icon(Icons.call_rounded, color: Colors.green, size: wp(5.5)),
-          ),
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => VideoCallPage(doctorName: doctorName),
-                ),
-              );
-            },
-            icon: Icon(
-              Icons.videocam_rounded,
-              color: Colors.blue,
-              size: wp(5.5),
-            ),
-          ),
-        ],
+        // actions: [
+        //   IconButton(
+        //     onPressed: () {
+        //       Navigator.push(
+        //         context,
+        //         MaterialPageRoute(
+        //           builder: (_) => CallScreen(doctorName: doctorName),
+        //         ),
+        //       );
+        //     },
+        //     icon: Icon(Icons.call_rounded, color: Colors.green, size: wp(5.5)),
+        //   ),
+        //   IconButton(
+        //     onPressed: () {
+        //       Navigator.push(
+        //         context,
+        //         MaterialPageRoute(
+        //           builder: (_) => VideoCallPage(doctorName: doctorName),
+        //         ),
+        //       );
+        //     },
+        //     icon: Icon(
+        //       Icons.videocam_rounded,
+        //       color: Colors.blue,
+        //       size: wp(5.5),
+        //     ),
+        //   ),
+        // ],
       ),
       backgroundColor: const Color(0xFFF8F9FB),
       body: Padding(

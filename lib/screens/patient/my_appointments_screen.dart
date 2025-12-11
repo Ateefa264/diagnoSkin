@@ -10,24 +10,24 @@ class MyAppointmentsPage extends StatefulWidget {
 class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
   List<Map<String, dynamic>> appointments = [
     {
+      "name": "Dr. Michael Chen",
+      "specialty": "Dermatologist",
+      "date": "Dec 13, 2025",
+      "time": "10:30 PM",
+      "type": "Chat Consultation",
+      "price": 100,
+      "status": "Upcoming",
+      "image": "assets/doctor2.png",
+    },
+    {
       "name": "Dr. Sarah Johnson",
       "specialty": "Dermatologist",
-      "date": "Jan 18, 2025",
+      "date": "Dec 10, 2025",
       "time": "3:00 PM",
       "type": "Video Call",
       "price": 150,
-      "status": "Upcoming",
-      "image": "assets/doctor1.png",
-    },
-    {
-      "name": "Dr. Michael Chen",
-      "specialty": "Dermatologist",
-      "date": "Jan 10, 2025",
-      "time": "5:30 PM",
-      "type": "Chat Consultation",
-      "price": 100,
       "status": "Completed",
-      "image": "assets/doctor2.png",
+      "image": "assets/doctor1.png",
     },
     {
       "name": "Dr. Emily Rodriguez",

@@ -192,30 +192,29 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
           const SizedBox(height: 25),
 
           // Appointment Type
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 8),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "Appointment Type",
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                ),
-                const SizedBox(height: 10),
-                _radioTile("Video Call"),
-                _radioTile("Chat Only"),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 30),
+          // Container(
+          //   padding: const EdgeInsets.all(16),
+          //   decoration: BoxDecoration(
+          //     color: Colors.white,
+          //     borderRadius: BorderRadius.circular(18),
+          //     boxShadow: [
+          //       BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 8),
+          //     ],
+          //   ),
+          //   //   child: Column(
+          //   //     crossAxisAlignment: CrossAxisAlignment.start,
+          //   //     children: [
+          //   //       const Text(
+          //   //         "Appointment Type",
+          //   //         style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+          //   //       ),
+          //   //       const SizedBox(height: 10),
+          //   //       //_radioTile("Video Call"),
+          //   //       _radioTile("Chat"),
+          //   //     ],
+          //   //   ),
+          // ),
+          //const SizedBox(height: 30),
 
           // Book Button - show confirmation then return to previous screen
           ElevatedButton(

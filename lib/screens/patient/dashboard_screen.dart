@@ -6,6 +6,7 @@ import 'history.dart';
 import 'book_appointment_screen.dart';
 import 'ai_scan_screen.dart';
 import 'recommendations_screen.dart';
+import 'scan_history_screen.dart';
 import '../privacy&help/help_support_screen.dart';
 import '../privacy&help/privacy_security_screen.dart';
 
@@ -35,96 +36,71 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
 
-          // Health Status Card
+          // ---------------- Decorative Banner Card ----------------
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               gradient: const LinearGradient(
-                colors: [Color(0xFFF3F4F6), Color(0xFFE0E7FF)],
+                colors: [Color(0xFFEEF2FF), Color(0xFFD6E4FF)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              border: Border.all(color: const Color(0xFFD6DBF0)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.favorite_rounded,
-                      color: Color(0xFF7C3AED),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Skin Health Score',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF4C1D95),
-                      ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDDD6FE),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Text(
-                        'Good',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF7C3AED),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    const Text(
-                      '8.5/10',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF4C1D95),
+              ],
+            ),
+            child: Row(
+              children: [
+                // Icon / Illustration
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4F46E5).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.health_and_safety_rounded,
+                    color: Color(0xFF4F46E5),
+                    size: 32,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                // Text Content
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text(
+                        'Your Personal Skincare Companion',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1E293B),
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.trending_up_rounded,
-                          color: Color(0xFF7C3AED),
-                          size: 16,
+                      SizedBox(height: 6),
+                      Text(
+                        'Track your skin, get AI insights, and improve daily care.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF4B5563),
                         ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          '+0.3 from last week',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Color(0xFF7C3AED),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 24),
 
-          // Quick Actions
+          // ---------------- Quick Actions ----------------
           const Text(
             'Quick Actions',
             style: TextStyle(
@@ -199,21 +175,21 @@ class DashboardScreen extends StatelessWidget {
               );
             },
           ),
-          const SizedBox(height: 12),
-          _buildQuickActionCard(
-            context,
-            icon: Icons.chat_bubble_rounded,
-            title: 'AI Chat',
-            description: 'Chat with AI assistant',
-            color: const Color(0xFFE0E7FF),
-            iconColor: const Color(0xFF7C3AED),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const ChatScreen()),
-              );
-            },
-          ),
+          // const SizedBox(height: 12),
+          // _buildQuickActionCard(
+          //   context,
+          //   icon: Icons.chat_bubble_rounded,
+          //   title: 'AI Chat',
+          //   description: 'Chat with AI assistant',
+          //   color: const Color(0xFFE0E7FF),
+          //   iconColor: const Color(0xFF7C3AED),
+          //   onTap: () {
+          //     Navigator.push(
+          //       context,
+          //       MaterialPageRoute(builder: (context) => const ChatScreen()),
+          //     );
+          //   },
+          // ),
           const SizedBox(height: 12),
           _buildQuickActionCard(
             context,
@@ -250,7 +226,7 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
 
-          // Recent Scans
+          // ---------------- Recent Scans ----------------
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -267,7 +243,7 @@ class DashboardScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => const HistoryPage(),
+                      builder: (context) => const ScanHistoryScreen(),
                     ),
                   );
                 },
@@ -283,14 +259,12 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _buildRecentScanCard('Normal', '2 days ago', 92),
+          _buildRecentScanCard('Eczema', 'Today', 92),
           const SizedBox(height: 8),
-          _buildRecentScanCard('Mild irritation', '1 week ago', 87),
+          _buildRecentScanCard('Monkeypox', '1 day ago', 87),
           const SizedBox(height: 8),
-          _buildRecentScanCard('Normal', '2 weeks ago', 95),
-          const SizedBox(height: 24),
 
-          // Today's Reminder
+          // ---------------- Today's Reminders ----------------
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -482,16 +456,16 @@ class DashboardScreen extends StatelessWidget {
                     : const Color(0xFFF1F3F7),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Text(
-                '$confidence% confident',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isNormal
-                      ? const Color(0xFF4A5568)
-                      : const Color(0xFF718096),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+              // child: Text(
+              //   '$confidence% confident',
+              //   style: TextStyle(
+              //     fontSize: 12,
+              //     color: isNormal
+              //         ? const Color(0xFF4A5568)
+              //         : const Color(0xFF718096),
+              //     fontWeight: FontWeight.w500,
+              //   ),
+              // ),
             ),
           ],
         ),

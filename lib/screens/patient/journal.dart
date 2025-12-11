@@ -177,17 +177,17 @@ class _JournalPageState extends State<JournalPage> {
                       ),
                     ),
                   ),
-                  const Expanded(
-                    child: Center(
-                      child: Text(
-                        "Insights",
-                        style: TextStyle(
-                          color: Colors.grey,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
+                  // const Expanded(
+                  //   child: Center(
+                  //     child: Text(
+                  //       "Insights",
+                  //       style: TextStyle(
+                  //         color: Colors.grey,
+                  //         fontWeight: FontWeight.w500,
+                  //       ),
+                  //     ),
+                  //   ),
+                  // ),
                 ],
               ),
             ),

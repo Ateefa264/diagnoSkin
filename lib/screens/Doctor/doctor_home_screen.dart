@@ -3,6 +3,7 @@ import 'doctor_profile_screen.dart';
 import 'doctor_notification_screen.dart';
 import 'doctor_schedule_management_screen.dart';
 import 'doctor_chat_screen.dart';
+import 'doctor_view_appointments.dart';
 //import 'appointments_screen.dart';
 //import 'chat_screen.dart';
 
@@ -203,7 +204,14 @@ class DoctorDashboardScreen extends StatelessWidget {
             description: 'Check your scheduled consultations',
             color: const Color(0xFFDCFDF7),
             iconColor: const Color(0xFF059669),
-            onTap: () {},
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const DoctorViewAppointmentsPage(),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           _buildQuickActionCard(
@@ -253,7 +261,17 @@ class DoctorDashboardScreen extends StatelessWidget {
                   color: Color(0xFF2C3E50),
                 ),
               ),
-              TextButton(onPressed: () {}, child: const Text('View All')),
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const DoctorViewAppointmentsPage(),
+                    ),
+                  );
+                },
+                child: const Text('View All'),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -273,14 +291,14 @@ class DoctorDashboardScreen extends StatelessWidget {
             statusColor: const Color(0xFF3B82F6),
           ),
           const SizedBox(height: 8),
-          _buildAppointmentCard(
-            patientName: 'Emma Wilson',
-            time: '02:00 PM',
-            type: 'Initial Consultation',
-            status: 'Pending',
-            statusColor: const Color(0xFFD97706),
-          ),
-          const SizedBox(height: 24),
+          // _buildAppointmentCard(
+          //   patientName: 'Emma Wilson',
+          //   time: '02:00 PM',
+          //   type: 'Initial Consultation',
+          //   status: 'Pending',
+          //   statusColor: const Color(0xFFD97706),
+          // ),
+          // const SizedBox(height: 24),
 
           // Recent Activity
           const Text(
