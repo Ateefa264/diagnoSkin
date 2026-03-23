@@ -1,56 +1,42 @@
 import 'package:flutter/material.dart';
+import '../../services/patient_data_service.dart';
 
 class RecommendationsPage extends StatelessWidget {
   const RecommendationsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final recommendations = <Map<String, String>>[
-      {
-        'title': 'Aloe Vera Gel',
-        'subtitle': 'Soothes irritation and hydrates skin',
-        'icon': 'spa',
-      },
-      {
-        'title': 'Honey Compress',
-        'subtitle': 'Natural antibacterial — use as a spot treatment',
-        'icon': 'local_hospital',
-      },
-      {
-        'title': 'Oatmeal Bath',
-        'subtitle': 'Relieves itching and calms inflammation',
-        'icon': 'bathtub',
-      },
-      {
-        'title': 'Green Tea Compress',
-        'subtitle': 'Antioxidant-rich, reduces redness',
-        'icon': 'emoji_food_beverage',
-      },
-      {
-        'title': 'Cold Compress',
-        'subtitle': 'Use to reduce swelling and redness',
-        'icon': 'ac_unit',
-      },
-      {
-        'title': 'Daily Sunscreen',
-        'subtitle': 'Protects skin and prevents pigmentation',
-        'icon': 'shield',
-      },
-    ];
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Recommendations'),
         backgroundColor: const Color(0xFF7C3AED),
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: recommendations.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final item = recommendations[index];
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: PatientDataService.fetchRecommendations(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Text(
+                snapshot.error.toString(),
+                style: const TextStyle(color: Colors.red),
+              ),
+            );
+          }
+          final recommendations = snapshot.data ?? [];
+          if (recommendations.isEmpty) {
+            return const Center(child: Text('No recommendations available.'));
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: recommendations.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final item = recommendations[index];
           IconData iconData = Icons.lightbulb_rounded;
-          switch (item['icon']) {
+          switch ((item['icon'] ?? '').toString()) {
             case 'spa':
               iconData = Icons.spa_rounded;
               break;
@@ -91,7 +77,7 @@ class RecommendationsPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          item['title'] ?? '',
+                          (item['title'] ?? '').toString(),
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
@@ -99,7 +85,7 @@ class RecommendationsPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          item['subtitle'] ?? '',
+                          (item['subtitle'] ?? '').toString(),
                           style: const TextStyle(
                             fontSize: 14,
                             color: Color(0xFF6B7280),
@@ -113,9 +99,9 @@ class RecommendationsPage extends StatelessWidget {
                                 showDialog(
                                   context: context,
                                   builder: (context) => AlertDialog(
-                                    title: Text(item['title'] ?? ''),
+                                    title: Text((item['title'] ?? '').toString()),
                                     content: Text(
-                                      '${item['subtitle']}\n\nTip: Patch test before use and stop if irritation occurs.',
+                                      '${item['subtitle'] ?? ''}\n\nTip: Patch test before use and stop if irritation occurs.',
                                     ),
                                     actions: [
                                       TextButton(
@@ -149,6 +135,8 @@ class RecommendationsPage extends StatelessWidget {
                 ],
               ),
             ),
+          );
+            },
           );
         },
       ),

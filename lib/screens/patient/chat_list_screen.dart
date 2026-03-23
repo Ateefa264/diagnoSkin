@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'video_call.dart';
-import 'package:flutter/material.dart';
 import 'package:diagnoskin/data/chat_data.dart';
+import '../../services/patient_data_service.dart';
 
 class ChatListScreen extends StatelessWidget {
   const ChatListScreen({super.key});
@@ -14,31 +14,6 @@ class ChatListScreen extends StatelessWidget {
     double wp(double percent) => width * percent / 100;
     double hp(double percent) => height * percent / 100;
 
-    final List<Map<String, dynamic>> chats = [
-      {
-        'name': 'Dr. Michael Chen',
-        'role': 'Dermatologist',
-        'lastMessage': 'You can now chat with Dr Chen',
-        'time': '1 min ago',
-        'isOnline': true,
-      },
-      {
-        'name': 'Dr. Sarah Johnson',
-        'role': 'Dermatologist',
-        'lastMessage':
-            'Thank you for the follow-up images. I\'ll review them soon.',
-        'time': '1 hour ago',
-        'isOnline': false,
-      },
-      {
-        'name': 'Support Team',
-        'role': 'Medical Support',
-        'lastMessage': 'Your appointment has been confirmed for tomorrow.',
-        'time': '3 hours ago',
-        'isOnline': true,
-      },
-    ];
-
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -50,12 +25,30 @@ class ChatListScreen extends StatelessWidget {
         foregroundColor: Colors.black,
       ),
       backgroundColor: const Color(0xFFF8F9FB),
-      body: ListView.builder(
-        padding: EdgeInsets.all(wp(4)),
-        itemCount: chats.length,
-        itemBuilder: (context, index) {
-          final chat = chats[index];
-          return Card(
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: PatientDataService.fetchChats(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Text(
+                snapshot.error.toString(),
+                style: const TextStyle(color: Colors.red),
+              ),
+            );
+          }
+          final chats = snapshot.data ?? [];
+          if (chats.isEmpty) {
+            return const Center(child: Text('No chats yet.'));
+          }
+          return ListView.builder(
+            padding: EdgeInsets.all(wp(4)),
+            itemCount: chats.length,
+            itemBuilder: (context, index) {
+              final chat = chats[index];
+              return Card(
             margin: EdgeInsets.only(bottom: hp(1.5)),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(wp(3)),
@@ -77,17 +70,22 @@ class ChatListScreen extends StatelessWidget {
                 child: Icon(Icons.person_rounded, color: Colors.grey),
               ),
               title: Text(
-                chat['name'],
+                (chat['name'] ?? chat['doctor_name'] ?? 'Chat').toString(),
                 style: TextStyle(fontSize: wp(4), fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
-                chat['lastMessage'],
+                (chat['lastMessage'] ?? chat['last_message'] ?? '').toString(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: wp(3.5)),
               ),
-              trailing: Text(chat['time'], style: TextStyle(fontSize: wp(3))),
+              trailing: Text(
+                (chat['time'] ?? '').toString(),
+                style: TextStyle(fontSize: wp(3)),
+              ),
             ),
+          );
+            },
           );
         },
       ),

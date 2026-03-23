@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'add_journal_entry_screen.dart';
+import '../../services/patient_data_service.dart';
 import 'dashboard_screen.dart';
 import 'ai_scan_screen.dart';
 import 'journal.dart';
@@ -16,34 +18,66 @@ class JournalPage extends StatefulWidget {
 
 class _JournalPageState extends State<JournalPage> {
   int _selectedIndex = 4; // Journal tab active
+  bool _loading = true;
+  String? _error;
 
   // ✅ Journal entries stored in a list
-  final List<Map<String, dynamic>> _journalEntries = [
-    {
-      "title": "Skin feeling better",
-      "subtitle": "Today",
-      "description":
-          "Applied the new moisturizer recommended by Dr. Johnson. The irritation on my cheek has reduced significantly. Will continue this routine.",
-      "tags": ["Mild redness"],
-      "iconColor": Colors.green,
-    },
-    {
-      "title": "Morning routine update",
-      "subtitle": "Yesterday",
-      "description":
-          "Started using the gentle cleanser. Skin feels less tight after washing. No new breakouts observed.",
-      "tags": [],
-      "iconColor": Colors.green,
-    },
-    {
-      "title": "Noticed some irritation",
-      "subtitle": "3 days ago",
-      "description":
-          "Small patch of redness appeared on my left cheek. Not sure what triggered it. Will monitor closely.",
-      "tags": ["Redness", "Slight itching"],
-      "iconColor": Colors.amber,
-    },
-  ];
+  final List<Map<String, dynamic>> _journalEntries = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadJournalEntries();
+  }
+
+  Future<void> _loadJournalEntries() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await PatientDataService.fetchJournalEntries();
+      setState(() {
+        _journalEntries
+          ..clear()
+          ..addAll(
+            data.map((e) {
+              final mood = (e["mood"] ?? "").toString();
+              Color iconColor = Colors.green;
+              if (mood == 'Neutral') iconColor = Colors.amber;
+              if (mood == 'Sad') iconColor = Colors.red;
+              if (mood == 'Stressed') iconColor = Colors.orange;
+              return {
+                "id": e["id"],
+                "title": e["title"] ?? "",
+                "subtitle": e["subtitle"] ?? "Today",
+                "description": e["description"] ?? "",
+                "tags": List<String>.from(e["tags"] ?? []),
+                "iconColor": iconColor,
+                "mood": mood,
+              };
+            }),
+          );
+      });
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _upsertEntry(Map<String, dynamic> entry) async {
+    await PatientDataService.upsertJournalEntry({
+      'id': entry['id'],
+      'patient_id': Supabase.instance.client.auth.currentUser!.id,
+      'title': entry['title'],
+      'subtitle': entry['subtitle'],
+      'description': entry['description'],
+      'tags': entry['tags'],
+      'mood': entry['mood'],
+      'entry_date': DateTime.now().toIso8601String(),
+    });
+  }
 
   void _onItemTapped(int index) {
     setState(() {
@@ -115,6 +149,19 @@ class _JournalPageState extends State<JournalPage> {
                       ),
                     );
                 if (result != null) {
+                  try {
+                    await _upsertEntry(result);
+                  } catch (e) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Save failed on backend: $e',
+                        ),
+                        backgroundColor: const Color(0xFFEF4444),
+                      ),
+                    );
+                  }
                   setState(() {
                     _journalEntries.insert(0, result);
                   });
@@ -193,9 +240,18 @@ class _JournalPageState extends State<JournalPage> {
             ),
             const SizedBox(height: 16),
             Expanded(
-              child: ListView.builder(
-                itemCount: _journalEntries.length,
-                itemBuilder: (context, index) {
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                  ? Center(
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: _journalEntries.length,
+                      itemBuilder: (context, index) {
                   final entry = _journalEntries[index];
                   return JournalCard(
                     title: entry["title"],
@@ -212,14 +268,26 @@ class _JournalPageState extends State<JournalPage> {
                             ),
                           );
                       if (result != null) {
+                        result['id'] = entry['id'];
+                        try {
+                          await _upsertEntry(result);
+                        } catch (e) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Update failed on backend: $e'),
+                              backgroundColor: const Color(0xFFEF4444),
+                            ),
+                          );
+                        }
                         setState(() {
                           _journalEntries[index] = result;
                         });
                       }
                     },
                   );
-                },
-              ),
+                      },
+                    ),
             ),
           ],
         ),

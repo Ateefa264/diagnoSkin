@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'edit_profile_screen.dart';
+import '../../services/patient_data_service.dart';
 import '../privacy&help/help_support_screen.dart';
 import '../privacy&help/privacy_security_screen.dart';
 
@@ -11,8 +12,48 @@ class PatientProfileScreen extends StatefulWidget {
 }
 
 class _PatientProfileScreenState extends State<PatientProfileScreen> {
+  Map<String, dynamic>? _profile;
+  Map<String, dynamic>? _stats;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final profile = await PatientDataService.fetchPatientProfile();
+      final stats = await PatientDataService.fetchPatientStats();
+      setState(() {
+        _profile = profile;
+        _stats = stats;
+      });
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null) {
+      return Scaffold(
+        body: Center(
+          child: Text(_error!, style: const TextStyle(color: Colors.red)),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FB),
       body: SafeArea(
@@ -114,8 +155,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'Sarah Johnson',
+                      Text(
+                        (_profile?['full_name'] ?? 'Patient').toString(),
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w600,
@@ -123,8 +164,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'sarah.johnson@email.com',
+                      Text(
+                        (_profile?['email'] ?? '').toString(),
                         style: TextStyle(fontSize: 14, color: Colors.white70),
                       ),
                       const SizedBox(height: 20),
@@ -141,19 +182,28 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildStatItem('12', 'Scans'),
+                            _buildStatItem(
+                              (_stats?['scanCount'] ?? 0).toString(),
+                              'Scans',
+                            ),
                             Container(
                               height: 30,
                               width: 1,
                               color: Colors.white30,
                             ),
-                            _buildStatItem('5', 'Appointments'),
+                            _buildStatItem(
+                              (_stats?['appointmentCount'] ?? 0).toString(),
+                              'Appointments',
+                            ),
                             Container(
                               height: 30,
                               width: 1,
                               color: Colors.white30,
                             ),
-                            _buildStatItem('8.5', 'Health Score'),
+                            _buildStatItem(
+                              (_stats?['healthScore'] ?? 0).toString(),
+                              'Health Score',
+                            ),
                           ],
                         ),
                       ),
@@ -182,31 +232,31 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                     _buildInfoCard(
                       icon: Icons.badge_rounded,
                       title: 'Full Name',
-                      value: 'Sarah Johnson',
+                      value: (_profile?['full_name'] ?? '').toString(),
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
                       icon: Icons.email_rounded,
                       title: 'Email',
-                      value: 'sarah.johnson@email.com',
+                      value: (_profile?['email'] ?? '').toString(),
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
                       icon: Icons.phone_rounded,
                       title: 'Phone',
-                      value: '+1 (555) 123-4567',
+                      value: (_profile?['phone'] ?? '').toString(),
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
                       icon: Icons.cake_rounded,
                       title: 'Date of Birth',
-                      value: 'March 15, 1992',
+                      value: (_profile?['date_of_birth'] ?? 'Not set').toString(),
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
                       icon: Icons.bloodtype_rounded,
                       title: 'Blood Type',
-                      value: 'A+',
+                      value: (_profile?['blood_type'] ?? 'Not set').toString(),
                     ),
                     const SizedBox(height: 24),
 

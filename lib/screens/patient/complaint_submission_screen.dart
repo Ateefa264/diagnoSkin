@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/patient_data_service.dart';
 
 class ComplaintSubmissionScreen extends StatefulWidget {
   const ComplaintSubmissionScreen({super.key});
@@ -23,11 +24,29 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
     'Other',
   ];
 
-  final List<String> _doctors = [
-    'Dr. Sarah Johnson',
-    'Dr. Michael Chen',
-    'Dr. Emily Rodriguez',
-  ];
+  final List<Map<String, dynamic>> _doctors = [];
+  bool _loadingDoctors = true;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDoctors();
+  }
+
+  Future<void> _loadDoctors() async {
+    try {
+      final data = await PatientDataService.fetchDoctors();
+      if (!mounted) return;
+      setState(() {
+        _doctors
+          ..clear()
+          ..addAll(data);
+      });
+    } finally {
+      if (mounted) setState(() => _loadingDoctors = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -35,7 +54,7 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
     super.dispose();
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     if (_formKey.currentState!.validate()) {
       if (_selectedCategory == null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -45,6 +64,22 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
           ),
         );
         return;
+      }
+
+      setState(() => _submitting = true);
+      try {
+        final selectedDoctor = _doctors.firstWhere(
+          (d) => d['full_name'] == _selectedDoctor,
+          orElse: () => {},
+        );
+        await PatientDataService.submitComplaint(
+          category: _selectedCategory!,
+          description: _descriptionController.text.trim(),
+          doctorId: selectedDoctor['id']?.toString(),
+          attachmentPath: _selectedFile,
+        );
+      } finally {
+        if (mounted) setState(() => _submitting = false);
       }
 
       showDialog(
@@ -207,6 +242,11 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
               // Doctor Selection
               if (_selectedCategory == 'Doctor behavior' ||
                   _selectedCategory == 'Wrong diagnosis') ...[
+                if (_loadingDoctors)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
                 Text(
                   'Doctor (Optional)',
                   style: TextStyle(
@@ -222,10 +262,10 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
                     hintText: 'Select doctor (if applicable)',
                     prefixIcon: Icon(Icons.local_hospital_rounded, size: wp(5)),
                   ),
-                  items: _doctors.map((String value) {
+                  items: _doctors.map((value) {
                     return DropdownMenuItem<String>(
-                      value: value,
-                      child: Text(value),
+                      value: value['full_name']?.toString() ?? '',
+                      child: Text(value['full_name']?.toString() ?? ''),
                     );
                   }).toList(),
                   onChanged: (String? newValue) {
@@ -360,7 +400,7 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _handleSubmit,
+                  onPressed: _submitting ? null : _handleSubmit,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF059669),
                     padding: EdgeInsets.symmetric(vertical: hp(2)),
@@ -368,14 +408,23 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
                       borderRadius: BorderRadius.circular(wp(3)),
                     ),
                   ),
-                  child: Text(
-                    'Submit Complaint',
-                    style: TextStyle(
-                      fontSize: wp(4),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
+                  child: _submitting
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'Submit Complaint',
+                          style: TextStyle(
+                            fontSize: wp(4),
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
               ),
               SizedBox(height: hp(1.5)),

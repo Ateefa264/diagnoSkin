@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/patient_data_service.dart';
 
 class BookAppointmentPage extends StatefulWidget {
   const BookAppointmentPage({super.key});
@@ -8,6 +9,9 @@ class BookAppointmentPage extends StatefulWidget {
 }
 
 class _BookAppointmentPageState extends State<BookAppointmentPage> {
+  List<Map<String, dynamic>> _doctors = [];
+  int _selectedDoctor = 0;
+  bool _loadingDoctors = true;
   int selectedDate = 1;
   int selectedTime = 2;
   String appointmentType = "Video Call";
@@ -18,6 +22,16 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
   void initState() {
     super.initState();
     dates = generateDates();
+    _loadDoctors();
+  }
+
+  Future<void> _loadDoctors() async {
+    try {
+      final data = await PatientDataService.fetchDoctors();
+      setState(() => _doctors = data);
+    } finally {
+      if (mounted) setState(() => _loadingDoctors = false);
+    }
   }
 
   List<String> generateDates() {
@@ -84,22 +98,30 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
               children: [
                 const CircleAvatar(
                   radius: 28,
-                  backgroundImage: AssetImage("assets/doctor2.png"),
+                  child: Icon(Icons.person_rounded),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        "Dr. Michael Chen",
+                      Text(
+                        _loadingDoctors || _doctors.isEmpty
+                            ? "Loading doctor..."
+                            : (_doctors[_selectedDoctor]['full_name'] ??
+                                      'Doctor')
+                                  .toString(),
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 16,
                         ),
                       ),
-                      const Text(
-                        "Dermatologist",
+                      Text(
+                        _loadingDoctors || _doctors.isEmpty
+                            ? ""
+                            : (_doctors[_selectedDoctor]['specialization'] ??
+                                      'Specialist')
+                                  .toString(),
                         style: TextStyle(color: Colors.grey),
                       ),
                       Row(
@@ -118,6 +140,27 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
           ),
 
           const SizedBox(height: 25),
+          if (_doctors.isNotEmpty)
+            DropdownButtonFormField<int>(
+              value: _selectedDoctor,
+              decoration: const InputDecoration(
+                labelText: 'Select Doctor',
+                border: OutlineInputBorder(),
+              ),
+              items: List.generate(
+                _doctors.length,
+                (i) => DropdownMenuItem<int>(
+                  value: i,
+                  child: Text(
+                    (_doctors[i]['full_name'] ?? 'Doctor').toString(),
+                  ),
+                ),
+              ),
+              onChanged: (v) {
+                if (v != null) setState(() => _selectedDoctor = v);
+              },
+            ),
+          const SizedBox(height: 16),
 
           // Select Date
           const Text(
@@ -254,19 +297,26 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
               ),
             ),
             onPressed: () {
-              // Show a brief confirmation message then pop back to the previous screen
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Booking done successfully'),
-                  duration: Duration(seconds: 2),
-                ),
+              if (_doctors.isEmpty) return;
+              final chosenDate = DateTime.now().add(
+                Duration(days: selectedDate),
               );
-
-              // Capture the navigator before the async gap to avoid using
-              // BuildContext across an async callback (satisfies the analyzer).
-              final navigator = Navigator.of(context);
-              Future.delayed(const Duration(milliseconds: 1600), () {
-                if (mounted) navigator.pop();
+              PatientDataService.bookAppointment(
+                doctorId: _doctors[_selectedDoctor]['id'].toString(),
+                appointmentDate: chosenDate,
+                appointmentTime: times[selectedTime],
+                appointmentType: appointmentType,
+              ).then((_) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Booking done successfully'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+                Future.delayed(const Duration(milliseconds: 1600), () {
+                  if (mounted) Navigator.of(context).pop();
+                });
               });
             },
             child: const Text(

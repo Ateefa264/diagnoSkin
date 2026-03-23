@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/patient_data_service.dart';
 
 class ScanHistoryScreen extends StatefulWidget {
   const ScanHistoryScreen({super.key});
@@ -8,34 +9,34 @@ class ScanHistoryScreen extends StatefulWidget {
 }
 
 class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
-  final List<Map<String, dynamic>> scanHistory = [
-    {
-      "id": 1,
-      "date": "Dec 11, 2025",
-      "time": "9:30 PM",
-      "result": "Ecezma ",
-      "description": "Skin condition appears healthy with minimal concerns.",
-      "recommendations": [
-        "Continue daily skincare routine",
-        "Apply sunscreen daily",
-      ],
-      "image": "assets/scan_result_1.png",
-    },
-    {
-      "id": 2,
-      "date": "Dec 4, 2025",
-      "time": "10:20 AM",
-      "result": "",
-      "description":
-          "Detected mild irritation on cheek area. Likely due to external factors.",
-      "recommendations": [
-        "Apply cold compress",
-        "Use gentle moisturizer",
-        "Avoid harsh products",
-      ],
-      "image": "assets/scan_result_2.png",
-    },
-  ];
+  final List<Map<String, dynamic>> scanHistory = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadScans();
+  }
+
+  Future<void> _loadScans() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await PatientDataService.fetchScanHistory();
+      setState(() {
+        scanHistory
+          ..clear()
+          ..addAll(data);
+      });
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   Color resultColor(String result) {
     switch (result) {
@@ -68,7 +69,13 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
         ),
       ),
-      body: scanHistory.isEmpty
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Text(_error!, style: const TextStyle(color: Colors.red)),
+            )
+          : scanHistory.isEmpty
           ? const Center(
               child: Text(
                 "No scans yet. Start your first scan!",
@@ -118,7 +125,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        scan["date"],
+                        (scan["date"] ?? scan["created_at"] ?? '').toString(),
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -127,7 +134,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        scan["time"],
+                        (scan["time"] ?? '').toString(),
                         style: const TextStyle(
                           fontSize: 14,
                           color: Color(0xFF718096),
@@ -141,15 +148,17 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: resultColor(scan["result"]).withOpacity(0.1),
+                      color: resultColor(
+                        (scan["result"] ?? '').toString(),
+                      ).withOpacity(0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      scan["result"],
+                      (scan["result"] ?? '').toString(),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: resultColor(scan["result"]),
+                        color: resultColor((scan["result"] ?? '').toString()),
                       ),
                     ),
                   ),
@@ -166,7 +175,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    "Confidence: ${scan['confidence']}%",
+                    "Confidence: ${(scan['confidence'] ?? 0)}%",
                     style: const TextStyle(
                       fontSize: 14,
                       color: Color(0xFF718096),
@@ -177,7 +186,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
               const SizedBox(height: 8),
               // Description
               Text(
-                scan["description"],
+                (scan["description"] ?? '').toString(),
                 style: const TextStyle(fontSize: 14, color: Color(0xFF4A5568)),
               ),
               const SizedBox(height: 12),
@@ -242,15 +251,19 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: resultColor(scan["result"]).withOpacity(0.1),
+                            color: resultColor(
+                              (scan["result"] ?? '').toString(),
+                            ).withOpacity(0.1),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            scan["result"],
+                            (scan["result"] ?? '').toString(),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: resultColor(scan["result"]),
+                              color: resultColor(
+                                (scan["result"] ?? '').toString(),
+                              ),
                             ),
                           ),
                         ),
@@ -268,7 +281,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          "${scan['date']} at ${scan['time']}",
+                          "${scan['date'] ?? scan['created_at']} at ${scan['time'] ?? ''}",
                           style: const TextStyle(
                             fontSize: 14,
                             color: Color(0xFF718096),
@@ -288,7 +301,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          "Confidence: ${scan['confidence']}%",
+                          "Confidence: ${scan['confidence'] ?? 0}%",
                           style: const TextStyle(
                             fontSize: 14,
                             color: Color(0xFF718096),
@@ -308,7 +321,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      scan["description"],
+                      (scan["description"] ?? '').toString(),
                       style: const TextStyle(
                         fontSize: 14,
                         color: Color(0xFF4A5568),
@@ -327,7 +340,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     ),
                     const SizedBox(height: 8),
                     Column(
-                      children: (scan["recommendations"] as List<String>)
+                      children: ((scan["recommendations"] as List?) ?? <dynamic>[])
                           .asMap()
                           .entries
                           .map(
@@ -357,7 +370,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
-                                      entry.value,
+                                      entry.value.toString(),
                                       style: const TextStyle(
                                         fontSize: 14,
                                         color: Color(0xFF4A5568),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/patient_data_service.dart';
 import 'patient_profile_screen.dart';
 import 'aichat.dart';
 import 'reminder.dart';
@@ -10,8 +11,36 @@ import 'scan_history_screen.dart';
 import '../privacy&help/help_support_screen.dart';
 import '../privacy&help/privacy_security_screen.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  List<Map<String, dynamic>> _recentScans = [];
+  Map<String, dynamic>? _todayReminder;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    try {
+      final scans = await PatientDataService.fetchScanHistory();
+      final reminders = await PatientDataService.fetchReminders();
+      setState(() {
+        _recentScans = scans.take(2).toList();
+        _todayReminder = reminders.isNotEmpty ? reminders.first : null;
+      });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -259,9 +288,26 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _buildRecentScanCard('Eczema', 'Today', 92),
-          const SizedBox(height: 8),
-          _buildRecentScanCard('Monkeypox', '1 day ago', 87),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_recentScans.isEmpty)
+            const Text('No recent scans.')
+          else
+            ..._recentScans.map(
+              (scan) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _buildRecentScanCard(
+                  (scan['result'] ?? 'Unknown').toString(),
+                  (scan['date'] ?? scan['created_at'] ?? '').toString(),
+                  (scan['confidence'] is int)
+                      ? scan['confidence'] as int
+                      : int.tryParse('${scan['confidence'] ?? 0}') ?? 0,
+                ),
+              ),
+            ),
           const SizedBox(height: 8),
 
           // ---------------- Today's Reminders ----------------
@@ -324,22 +370,23 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Apply sunscreen',
-                          style: TextStyle(
+                          (_todayReminder?['title'] ?? 'No reminder').toString(),
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
                             color: Color(0xFF92400E),
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
-                          'Recommended for today\'s UV index',
-                          style: TextStyle(
+                          (_todayReminder?['desc'] ?? 'You are all caught up.')
+                              .toString(),
+                          style: const TextStyle(
                             fontSize: 14,
                             color: Color(0xFFA16207),
                           ),

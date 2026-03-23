@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'add_reminder_screen.dart';
+import '../../services/patient_data_service.dart';
 
 class RemindersPage extends StatefulWidget {
   const RemindersPage({super.key});
@@ -18,26 +19,43 @@ class _RemindersPageState extends State<RemindersPage> {
     // TODO: add navigation when routes are ready
   }
 
-  final List<Map<String, String>> reminders = [
-    {
-      'title': 'Morning Medicine',
-      'time': '08:00 AM',
-      'date': '12 Oct 2025',
-      'desc': 'Take vitamin D and calcium tablets after breakfast.',
-    },
-    {
-      'title': 'Dermatologist Appointment',
-      'time': '03:30 PM',
-      'date': '14 Oct 2025',
-      'desc': 'Clinic visit for eczema follow-up.',
-    },
-    {
-      'title': 'Hydration Reminder',
-      'time': 'Every 2 hours',
-      'date': 'Daily',
-      'desc': 'Drink a glass of water.',
-    },
-  ];
+  final List<Map<String, String>> reminders = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReminders();
+  }
+
+  Future<void> _loadReminders() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await PatientDataService.fetchReminders();
+      setState(() {
+        reminders
+          ..clear()
+          ..addAll(
+            data.map(
+              (e) => {
+                'title': (e['title'] ?? '').toString(),
+                'time': (e['time'] ?? '').toString(),
+                'date': (e['date'] ?? '').toString(),
+                'desc': (e['desc'] ?? '').toString(),
+              },
+            ),
+          );
+      });
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +83,13 @@ class _RemindersPageState extends State<RemindersPage> {
       ),
       body: Padding(
         padding: EdgeInsets.all(basePadding),
-        child: ListView.builder(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+            ? Center(
+                child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              )
+            : ListView.builder(
           itemCount: reminders.length,
           itemBuilder: (context, index) {
             final r = reminders[index];
@@ -153,6 +177,7 @@ class _RemindersPageState extends State<RemindersPage> {
                   MaterialPageRoute(builder: (_) => const AddReminderPage()),
                 );
             if (result != null) {
+              await PatientDataService.createReminder(result);
               setState(() {
                 reminders.insert(0, result);
               });

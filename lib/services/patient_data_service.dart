@@ -1,0 +1,258 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class PatientDataService {
+  PatientDataService._();
+
+  static final SupabaseClient _client = Supabase.instance.client;
+
+  static String get _uid => _client.auth.currentUser!.id;
+  static const String _missingTableCode = 'PGRST205';
+
+  static bool _isMissingTableError(Object error) {
+    return error is PostgrestException && error.code == _missingTableCode;
+  }
+
+  static Exception _setupRequired(String table) {
+    return Exception(
+      'Backend table "$table" is missing in Supabase. '
+      'Run the SQL setup script first (docs/SUPABASE_BACKEND_SCHEMA.sql).',
+    );
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchAppointments() async {
+    try {
+      final data = await _client
+          .from('appointments')
+          .select()
+          .eq('patient_id', _uid)
+          .order('appointment_date', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<void> submitAppointmentRating({
+    required dynamic appointmentId,
+    required int rating,
+  }) async {
+    try {
+      await _client
+          .from('appointments')
+          .update({'rating': rating})
+          .eq('id', appointmentId)
+          .eq('patient_id', _uid);
+    } catch (e) {
+      if (_isMissingTableError(e)) throw _setupRequired('appointments');
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchScanHistory() async {
+    try {
+      final data = await _client
+          .from('scan_history')
+          .select()
+          .eq('patient_id', _uid)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchJournalEntries() async {
+    try {
+      final data = await _client
+          .from('journal_entries')
+          .select()
+          .eq('patient_id', _uid)
+          .order('entry_date', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<void> upsertJournalEntry(Map<String, dynamic> payload) async {
+    try {
+      final sanitized = Map<String, dynamic>.from(payload);
+      final id = sanitized['id'];
+      if (id == null || (id is String && id.trim().isEmpty)) {
+        sanitized.remove('id');
+      }
+      await _client.from('journal_entries').upsert(sanitized);
+    } catch (e) {
+      if (_isMissingTableError(e)) throw _setupRequired('journal_entries');
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchReminders() async {
+    try {
+      final data = await _client
+          .from('reminders')
+          .select()
+          .eq('patient_id', _uid)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<void> createReminder(Map<String, dynamic> payload) async {
+    try {
+      await _client.from('reminders').insert(payload);
+    } catch (e) {
+      if (_isMissingTableError(e)) throw _setupRequired('reminders');
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchRecommendations() async {
+    try {
+      final data = await _client
+          .from('recommendations')
+          .select()
+          .or('patient_id.eq.$_uid,patient_id.is.null')
+          .order('priority', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchChatHistory() async {
+    try {
+      final data = await _client
+          .from('ai_chat_history')
+          .select()
+          .eq('patient_id', _uid)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>?> fetchPatientProfile() async {
+    try {
+      final data = await _client
+          .from('profiles')
+          .select()
+          .eq('id', _uid)
+          .maybeSingle();
+      return data;
+    } catch (e) {
+      if (_isMissingTableError(e)) return null;
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> fetchPatientStats() async {
+    try {
+      final scans = await _client
+          .from('scan_history')
+          .select('id')
+          .eq('patient_id', _uid);
+      final appointments = await _client
+          .from('appointments')
+          .select('id')
+          .eq('patient_id', _uid);
+      final latestScan = await _client
+          .from('scan_history')
+          .select('confidence')
+          .eq('patient_id', _uid)
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+      return {
+        'scanCount': (scans as List).length,
+        'appointmentCount': (appointments as List).length,
+        'healthScore': latestScan?['confidence'] ?? 0,
+      };
+    } catch (e) {
+      if (_isMissingTableError(e)) {
+        return {'scanCount': 0, 'appointmentCount': 0, 'healthScore': 0};
+      }
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchDoctors() async {
+    try {
+      final data = await _client
+          .from('profiles')
+          .select('id, full_name, specialization')
+          .eq('role', 'doctor')
+          .order('full_name');
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<void> submitComplaint({
+    required String category,
+    required String description,
+    String? doctorId,
+    String? attachmentPath,
+  }) async {
+    try {
+      await _client.from('complaints').insert({
+        'patient_id': _uid,
+        'category': category,
+        'description': description,
+        'doctor_id': doctorId,
+        'attachment_path': attachmentPath,
+        'status': 'Pending',
+      });
+    } catch (e) {
+      if (_isMissingTableError(e)) throw _setupRequired('complaints');
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchChats() async {
+    try {
+      final data = await _client
+          .from('chats')
+          .select()
+          .eq('patient_id', _uid)
+          .order('updated_at', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<void> bookAppointment({
+    required String doctorId,
+    required DateTime appointmentDate,
+    required String appointmentTime,
+    required String appointmentType,
+  }) async {
+    try {
+      await _client.from('appointments').insert({
+        'patient_id': _uid,
+        'doctor_id': doctorId,
+        'appointment_date': appointmentDate.toIso8601String(),
+        'appointment_time': appointmentTime,
+        'type': appointmentType,
+        'status': 'Upcoming',
+      });
+    } catch (e) {
+      if (_isMissingTableError(e)) throw _setupRequired('appointments');
+      rethrow;
+    }
+  }
+}

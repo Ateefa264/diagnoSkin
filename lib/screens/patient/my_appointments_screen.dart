@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/patient_data_service.dart';
 
 class MyAppointmentsPage extends StatefulWidget {
   const MyAppointmentsPage({super.key});
@@ -8,38 +9,30 @@ class MyAppointmentsPage extends StatefulWidget {
 }
 
 class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
-  List<Map<String, dynamic>> appointments = [
-    {
-      "name": "Dr. Michael Chen",
-      "specialty": "Dermatologist",
-      "date": "Dec 12, 2025",
-      "time": "10:00 PM",
-      "type": "Chat Consultation",
-      "price": 100,
-      "status": "Upcoming",
-      "image": "assets/doctor2.png",
-    },
-    {
-      "name": "Dr. Sarah Johnson",
-      "specialty": "Dermatologist",
-      "date": "Dec 10, 2025",
-      "time": "3:00 PM",
-      "type": "Video Call",
-      "price": 150,
-      "status": "Completed",
-      "image": "assets/doctor1.png",
-    },
-    {
-      "name": "Dr. Emily Rodriguez",
-      "specialty": "Cosmetic Dermatologist",
-      "date": "Dec 22, 2024",
-      "time": "12:00 PM",
-      "type": "Video Call",
-      "price": 120,
-      "status": "Cancelled",
-      "image": "assets/doctor3.png",
-    },
-  ];
+  List<Map<String, dynamic>> appointments = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAppointments();
+  }
+
+  Future<void> _loadAppointments() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await PatientDataService.fetchAppointments();
+      setState(() => appointments = data);
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   Color statusColor(String status) {
     switch (status) {
@@ -106,9 +99,11 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                       );
                       return;
                     }
-                    setState(() {
-                      appointments[index]['rating'] = selected;
-                    });
+                    setState(() => appointments[index]['rating'] = selected);
+                    PatientDataService.submitAppointmentRating(
+                      appointmentId: appointments[index]['id'],
+                      rating: selected,
+                    );
                     Navigator.pop(context);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Rating submitted')),
@@ -138,7 +133,16 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: appointments.isEmpty
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+            ? Center(
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red),
+                ),
+              )
+            : appointments.isEmpty
             ? const Center(
                 child: Text(
                   "No Online Appointments Yet",
@@ -168,7 +172,13 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                       children: [
                         CircleAvatar(
                           radius: 28,
-                          backgroundImage: AssetImage(appt["image"]),
+                          backgroundColor: const Color(0xFFE6E9F4),
+                          backgroundImage: appt["image"] != null
+                              ? AssetImage(appt["image"])
+                              : null,
+                          child: appt["image"] == null
+                              ? const Icon(Icons.person_rounded)
+                              : null,
                         ),
                         const SizedBox(width: 12),
 
@@ -178,14 +188,15 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                appt["name"],
+                                (appt["doctor_name"] ?? appt["name"] ?? '')
+                                    .toString(),
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               Text(
-                                appt["specialty"],
+                                (appt["specialty"] ?? '').toString(),
                                 style: const TextStyle(color: Colors.grey),
                               ),
                               const SizedBox(height: 6),
@@ -199,7 +210,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    "${appt["date"]} • ${appt["time"]}",
+                                    "${appt["date"] ?? appt["appointment_date"]} • ${appt["time"] ?? appt["appointment_time"]}",
                                     style: const TextStyle(color: Colors.grey),
                                   ),
                                 ],
@@ -214,7 +225,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    appt["type"],
+                                    (appt["type"] ?? '').toString(),
                                     style: const TextStyle(color: Colors.grey),
                                   ),
                                 ],
@@ -228,7 +239,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
-                              "PKR ${appt["price"]}",
+                              "PKR ${appt["price"] ?? 0}",
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
@@ -240,9 +251,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                             InkWell(
                               onTap: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text("${appt["status"]} tapped"),
-                                  ),
+                                  SnackBar(content: Text("${appt["status"]}")),
                                 );
                               },
                               child: Container(
@@ -252,14 +261,16 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: statusColor(
-                                    appt["status"],
+                                    (appt["status"] ?? '').toString(),
                                   ).withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   appt["status"],
                                   style: TextStyle(
-                                    color: statusColor(appt["status"]),
+                                    color: statusColor(
+                                      (appt["status"] ?? '').toString(),
+                                    ),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),

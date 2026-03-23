@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'aichat.dart';
+import '../../services/patient_data_service.dart';
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
@@ -10,34 +11,42 @@ class HistoryPage extends StatefulWidget {
 
 class _HistoryPageState extends State<HistoryPage> {
   int _selectedIndex = 3; // Assume "Chat" tab is active for history
+  final List<Map<String, String>> _chatHistory = [];
+  bool _loading = true;
+  String? _error;
 
-  // ✅ Sample chat history list
-  final List<Map<String, String>> _chatHistory = [
-    {
-      "title": "Discussed skin irritation on cheek",
-      "date": "Today, 2:35 PM",
-      "summary":
-          "Talked with AI about mild redness and irritation on left cheek. AI recommended cold compress and daily moisturizer.",
-    },
-    {
-      "title": "Acne care routine review",
-      "date": "Yesterday, 9:10 PM",
-      "summary":
-          "Asked AI to review morning skincare routine. Suggested switching to fragrance-free cleanser.",
-    },
-    {
-      "title": "AI diagnosis follow-up",
-      "date": "2 days ago, 5:42 PM",
-      "summary":
-          "Followed up on last scan result. AI mentioned inflammation level has improved by 20%.",
-    },
-    {
-      "title": "Query about dryness",
-      "date": "3 days ago, 7:05 PM",
-      "summary":
-          "User discussed dryness around eyes. AI suggested hydrating eye cream and better water intake.",
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await PatientDataService.fetchChatHistory();
+      setState(() {
+        _chatHistory
+          ..clear()
+          ..addAll(
+            data.map(
+              (e) => {
+                "title": (e['title'] ?? '').toString(),
+                "date": (e['date'] ?? e['created_at'] ?? '').toString(),
+                "summary": (e['summary'] ?? '').toString(),
+              },
+            ),
+          );
+      });
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   void _onItemTapped(int index) {
     setState(() {
@@ -139,7 +148,16 @@ class _HistoryPageState extends State<HistoryPage> {
             ),
             const SizedBox(height: 12),
             Expanded(
-              child: _chatHistory.isEmpty
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                  ? Center(
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    )
+                  : _chatHistory.isEmpty
                   ? const Center(
                       child: Text(
                         "No chats yet. Start your first conversation!",
