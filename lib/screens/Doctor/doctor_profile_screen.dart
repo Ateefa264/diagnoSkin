@@ -179,7 +179,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildStatItem('247', 'Patients'),
+                            _buildStatItem('2', 'Patients'),
                             Container(
                               height: 30,
                               width: 1,
@@ -322,7 +322,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         Expanded(
                           child: _buildStatCard(
                             icon: Icons.people_rounded,
-                            value: '18',
+                            value: '2',
                             label: 'Appointments',
                             color: const Color(0xFF7C3AED),
                           ),
@@ -331,7 +331,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         Expanded(
                           child: _buildStatCard(
                             icon: Icons.chat_rounded,
-                            value: '42',
+                            value: '3',
                             label: 'Consultations',
                             color: const Color(0xFF3B82F6),
                           ),

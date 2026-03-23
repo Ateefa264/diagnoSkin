@@ -136,7 +136,7 @@ class DoctorDashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'You have 5 appointments today',
+            'You have 2 appointments today',
             style: TextStyle(fontSize: 16, color: Color(0xFF718096)),
           ),
           const SizedBox(height: 24),
@@ -147,7 +147,7 @@ class DoctorDashboardScreen extends StatelessWidget {
               Expanded(
                 child: _buildStatCard(
                   icon: Icons.people_rounded,
-                  value: '247',
+                  value: '2',
                   label: 'Total Patients',
                   color: const Color(0xFF7C3AED),
                 ),
@@ -313,16 +313,16 @@ class DoctorDashboardScreen extends StatelessWidget {
           _buildActivityCard(
             icon: Icons.chat_bubble_rounded,
             title: 'New message from patient',
-            subtitle: 'John Doe sent you a message',
-            time: '5 min ago',
+            subtitle: 'Sarah Johnson sent you a message',
+            time: '2 min ago',
             color: const Color(0xFF7C3AED),
           ),
           const SizedBox(height: 8),
           _buildActivityCard(
             icon: Icons.star_rounded,
-            title: 'New review received',
-            subtitle: 'Sarah Johnson rated you 5 stars',
-            time: '1 hour ago',
+            title: 'New appointment scheduled',
+            subtitle: 'Sarah Johnson patient booked an appointment',
+            time: '3 min ago',
             color: const Color(0xFFD97706),
           ),
           const SizedBox(height: 8),

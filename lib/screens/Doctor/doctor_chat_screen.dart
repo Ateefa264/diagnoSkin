@@ -17,9 +17,9 @@ class _DoctorChatScreenState extends State<DoctorChatScreen> {
 
   final List<Map<String, dynamic>> chats = [
     {
-      'name': 'John Doe',
+      'name': ' Sarah Johnson',
       'role': 'Patient',
-      'lastMessage': 'I uploaded the images, please check.',
+      'lastMessage': 'hello',
       'time': '2 min ago',
       'isOnline': true,
     },
@@ -94,8 +94,7 @@ class _DoctorChatScreenState extends State<DoctorChatScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => ChatDetailScreen(
-                      doctorName: chat['name'],
-                      isOnline: chat['isOnline'],
+                      chatIndex: index, // REQUIRED
                     ),
                   ),
                 );

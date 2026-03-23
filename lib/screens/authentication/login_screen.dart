@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../config/supabase_config.dart';
+import '../../services/auth_service.dart';
 import '../patient/home_screen.dart';
 import '../Doctor/doctor_home_screen.dart';
 
@@ -15,6 +17,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isDoctor = false;
+  bool _isLoading = false;
+  bool _resendLoading = false;
 
   @override
   void dispose() {
@@ -23,9 +27,58 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
-    if (_formKey.currentState!.validate()) {
-      // Navigate based on user type
+  Future<void> _handleLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+    try {
+      final res = await AuthService.signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      final user = res.session?.user ?? res.user;
+      if (user == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not sign in. Check your credentials.'),
+            backgroundColor: Color(0xFFEF4444),
+          ),
+        );
+        return;
+      }
+
+      final role = AuthService.roleFromUser(user) ??
+          SupabaseConfig.rolePatient;
+
+      if (_isDoctor && role != SupabaseConfig.roleDoctor) {
+        await AuthService.signOut();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'This account is not registered as a doctor. Use Patient or sign up as a doctor.',
+            ),
+            backgroundColor: Color(0xFFEF4444),
+          ),
+        );
+        return;
+      }
+      if (!_isDoctor && role == SupabaseConfig.roleDoctor) {
+        await AuthService.signOut();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'This is a doctor account. Switch to Doctor above to sign in.',
+            ),
+            backgroundColor: Color(0xFFEF4444),
+          ),
+        );
+        return;
+      }
+
+      if (!mounted) return;
       if (_isDoctor) {
         Navigator.pushAndRemoveUntil(
           context,
@@ -39,6 +92,53 @@ class _LoginScreenState extends State<LoginScreen> {
           (route) => false,
         );
       }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AuthService.mapAuthError(e)),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _resendConfirmationEmail() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter your email in the field above first.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _resendLoading = true);
+    try {
+      await AuthService.resendSignupConfirmation(email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'If an account exists, a confirmation email was sent. Check spam folder.',
+          ),
+          backgroundColor: Color(0xFF059669),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AuthService.mapAuthError(e)),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _resendLoading = false);
     }
   }
 
@@ -256,16 +356,36 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Forgot Password
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () {},
-                    child: const Text(
-                      'Forgot Password?',
-                      style: TextStyle(fontSize: 14, color: Color(0xFF4A5568)),
+                // Forgot Password + resend confirmation
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(
+                      onPressed: _resendLoading ? null : _resendConfirmationEmail,
+                      child: Text(
+                        _resendLoading
+                            ? 'Sending…'
+                            : 'Resend confirmation email',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF7C3AED),
+                        ),
+                      ),
                     ),
-                  ),
+                    TextButton(
+                      onPressed: () {},
+                      child: const Text(
+                        'Forgot Password?',
+                        style: TextStyle(fontSize: 14, color: Color(0xFF4A5568)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'No email? In Supabase: Authentication → Providers → Email — '
+                  'try disabling “Confirm email” for testing, or check spam.',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF718096)),
                 ),
                 const SizedBox(height: 24),
 
@@ -273,7 +393,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _handleLogin,
+                    onPressed: _isLoading ? null : _handleLogin,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _isDoctor
                           ? const Color(0xFF059669)
@@ -283,14 +403,23 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text(
-                      'Log In',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Log In',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
                   ),
                 ),
                 const SizedBox(height: 20),

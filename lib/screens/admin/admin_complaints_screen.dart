@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/responsive.dart';
 import 'admin_complaint_detail_screen.dart';
 
 class AdminComplaintsScreen extends StatelessWidget {
@@ -6,17 +7,12 @@ class AdminComplaintsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
-    final shortestSide = screenWidth < screenHeight
-        ? screenWidth
-        : screenHeight;
+    final responsive = Responsive(context);
+    double rw(double value) => responsive.fromWidth(value);
+    double rh(double value) => responsive.fromHeight(value);
+    double rs(double value) => responsive.fromShortest(value);
 
-    double rw(double value) => screenWidth * (value / 375); // base width
-    double rh(double value) => screenHeight * (value / 812); // base height
-    double rs(double value) => shortestSide * (value / 375);
-
-    // Mock data - replace with backend data
+    // Mock data - replace with actual data from backend
     final List<Map<String, dynamic>> complaints = [
       {
         'id': '1',
@@ -83,10 +79,8 @@ class AdminComplaintsScreen extends StatelessWidget {
                 final complaint = complaints[index];
                 return _buildComplaintCard(
                   context,
+                  responsive,
                   complaint: complaint,
-                  rw: rw,
-                  rh: rh,
-                  rs: rs,
                   onViewDetails: () {
                     Navigator.push(
                       context,
@@ -104,13 +98,15 @@ class AdminComplaintsScreen extends StatelessWidget {
   }
 
   Widget _buildComplaintCard(
-    BuildContext context, {
+    BuildContext context,
+    Responsive responsive, {
     required Map<String, dynamic> complaint,
-    required double Function(double) rw,
-    required double Function(double) rh,
-    required double Function(double) rs,
     required VoidCallback onViewDetails,
   }) {
+    double rw(double value) => responsive.fromWidth(value);
+    double rh(double value) => responsive.fromHeight(value);
+    double rs(double value) => responsive.fromShortest(value);
+
     final isResolved = complaint['status'] == 'Resolved';
     final statusColor = isResolved
         ? const Color(0xFF059669)
@@ -129,7 +125,6 @@ class AdminComplaintsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header row with icon, user, and status
             Row(
               children: [
                 Container(
@@ -193,8 +188,6 @@ class AdminComplaintsScreen extends StatelessWidget {
             SizedBox(height: rh(12)),
             Divider(height: 1, color: const Color(0xFFE2E8F0)),
             SizedBox(height: rh(12)),
-
-            // Summary
             Text(
               complaint['summary'],
               style: TextStyle(
@@ -203,8 +196,6 @@ class AdminComplaintsScreen extends StatelessWidget {
               ),
             ),
             SizedBox(height: rh(12)),
-
-            // Footer row with date and view button
             Row(
               children: [
                 Icon(

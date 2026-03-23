@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/responsive.dart';
 
 class AdminDoctorReviewScreen extends StatelessWidget {
   final String doctorId;
@@ -12,17 +13,12 @@ class AdminDoctorReviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
-    final shortestSide = screenWidth < screenHeight
-        ? screenWidth
-        : screenHeight;
+    final responsive = Responsive(context);
+    double rw(double value) => responsive.fromWidth(value);
+    double rh(double value) => responsive.fromHeight(value);
+    double rs(double value) => responsive.fromShortest(value);
 
-    double rw(double value) => screenWidth * (value / 375); // base width
-    double rh(double value) => screenHeight * (value / 812); // base height
-    double rs(double value) => shortestSide * (value / 375);
-
-    // Mock data - replace with backend data
+    // Mock data - replace with actual data from backend
     final Map<String, dynamic> doctorData = {
       'name': doctorName,
       'email': 'doctor@example.com',
@@ -51,80 +47,118 @@ class AdminDoctorReviewScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Profile Header
-            _buildProfileHeader(rw, rh, rs, doctorData),
-
+            Card(
+              elevation: 0,
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(rs(12)),
+                side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(rw(20)),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: rs(40),
+                      backgroundColor: const Color(0xFFDCFDF7),
+                      child: Icon(
+                        Icons.person_rounded,
+                        size: rs(40),
+                        color: const Color(0xFF059669),
+                      ),
+                    ),
+                    SizedBox(width: rw(16)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            doctorData['name'] as String,
+                            style: TextStyle(
+                              fontSize: rs(20),
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF2C3E50),
+                            ),
+                          ),
+                          SizedBox(height: rh(4)),
+                          Text(
+                            doctorData['specialization'] as String,
+                            style: TextStyle(
+                              fontSize: rs(14),
+                              color: const Color(0xFF718096),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             SizedBox(height: rh(16)),
 
             // Contact Information
             _buildSection(
-              rw,
-              rh,
-              rs,
+              context,
+              responsive,
               title: 'Contact Information',
               children: [
                 _buildInfoRow(
-                  rw,
-                  rs,
+                  responsive,
                   icon: Icons.email_rounded,
                   label: 'Email',
-                  value: doctorData['email'],
+                  value: doctorData['email'] as String,
                 ),
                 SizedBox(height: rh(12)),
                 _buildInfoRow(
-                  rw,
-                  rs,
+                  responsive,
                   icon: Icons.phone_rounded,
                   label: 'Phone',
-                  value: doctorData['phone'],
+                  value: doctorData['phone'] as String,
                 ),
               ],
             ),
-
             SizedBox(height: rh(16)),
 
             // Professional Information
             _buildSection(
-              rw,
-              rh,
-              rs,
+              context,
+              responsive,
               title: 'Professional Information',
               children: [
                 _buildInfoRow(
-                  rw,
-                  rs,
+                  responsive,
                   icon: Icons.badge_rounded,
                   label: 'PMC License',
-                  value: doctorData['license'],
+                  value: doctorData['license'] as String,
                 ),
                 SizedBox(height: rh(12)),
                 _buildInfoRow(
-                  rw,
-                  rs,
+                  responsive,
                   icon: Icons.local_hospital_rounded,
                   label: 'Clinic',
-                  value: doctorData['clinic'],
+                  value: doctorData['clinic'] as String,
                 ),
                 SizedBox(height: rh(12)),
                 _buildInfoRow(
-                  rw,
-                  rs,
+                  responsive,
                   icon: Icons.location_on_rounded,
                   label: 'Address',
-                  value: doctorData['address'],
+                  value: doctorData['address'] as String,
                 ),
               ],
             ),
-
             SizedBox(height: rh(16)),
 
-            // Degrees & Certifications
+            // Degrees
             _buildSection(
-              rw,
-              rh,
-              rs,
+              context,
+              responsive,
               title: 'Degrees & Certifications',
               children: [
-                ...doctorData['degrees'].map<Widget>((degree) {
+                ...(doctorData['degrees'] as List<String>).map<Widget>((
+                  degree,
+                ) {
                   return Padding(
                     padding: EdgeInsets.only(bottom: rh(8)),
                     child: Row(
@@ -150,24 +184,21 @@ class AdminDoctorReviewScreen extends StatelessWidget {
                 }).toList(),
               ],
             ),
-
             SizedBox(height: rh(16)),
 
-            // Certificates placeholders
+            // Certificates (Placeholders)
             _buildSection(
-              rw,
-              rh,
-              rs,
+              context,
+              responsive,
               title: 'Certificates',
               children: [
-                _buildCertificatePlaceholder(rw, rs, 'Medical License'),
+                _buildCertificatePlaceholder(responsive, 'Medical License'),
                 SizedBox(height: rh(8)),
-                _buildCertificatePlaceholder(rw, rs, 'Degree Certificate'),
+                _buildCertificatePlaceholder(responsive, 'Degree Certificate'),
                 SizedBox(height: rh(8)),
-                _buildCertificatePlaceholder(rw, rs, 'CNIC'),
+                _buildCertificatePlaceholder(responsive, 'CNIC'),
               ],
             ),
-
             SizedBox(height: rh(24)),
 
             // Action Buttons
@@ -175,7 +206,9 @@ class AdminDoctorReviewScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () => _handleApprove(context),
+                    onPressed: () {
+                      _handleApprove(context);
+                    },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF059669),
                       padding: EdgeInsets.symmetric(vertical: rh(14)),
@@ -196,7 +229,9 @@ class AdminDoctorReviewScreen extends StatelessWidget {
                 SizedBox(width: rw(12)),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () => _handleReject(context),
+                    onPressed: () {
+                      _handleReject(context);
+                    },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: const Color(0xFFEF4444),
@@ -227,69 +262,16 @@ class AdminDoctorReviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildProfileHeader(
-    double Function(double) rw,
-    double Function(double) rh,
-    double Function(double) rs,
-    Map<String, dynamic> doctorData,
-  ) {
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(rs(12)),
-        side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
-      ),
-      child: Padding(
-        padding: EdgeInsets.all(rw(20)),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: rs(40),
-              backgroundColor: const Color(0xFFDCFDF7),
-              child: Icon(
-                Icons.person_rounded,
-                size: rs(40),
-                color: const Color(0xFF059669),
-              ),
-            ),
-            SizedBox(width: rw(16)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    doctorData['name'],
-                    style: TextStyle(
-                      fontSize: rs(20),
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF2C3E50),
-                    ),
-                  ),
-                  SizedBox(height: rh(4)),
-                  Text(
-                    doctorData['specialization'],
-                    style: TextStyle(
-                      fontSize: rs(14),
-                      color: const Color(0xFF718096),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildSection(
-    double Function(double) rw,
-    double Function(double) rh,
-    double Function(double) rs, {
+    BuildContext context,
+    Responsive responsive, {
     required String title,
     required List<Widget> children,
   }) {
+    double rw(double value) => responsive.fromWidth(value);
+    double rh(double value) => responsive.fromHeight(value);
+    double rs(double value) => responsive.fromShortest(value);
+
     return Card(
       elevation: 0,
       color: Colors.white,
@@ -319,12 +301,14 @@ class AdminDoctorReviewScreen extends StatelessWidget {
   }
 
   Widget _buildInfoRow(
-    double Function(double) rw,
-    double Function(double) rs, {
+    Responsive responsive, {
     required IconData icon,
     required String label,
     required String value,
   }) {
+    double rw(double value) => responsive.fromWidth(value);
+    double rs(double value) => responsive.fromShortest(value);
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -357,11 +341,10 @@ class AdminDoctorReviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCertificatePlaceholder(
-    double Function(double) rw,
-    double Function(double) rs,
-    String name,
-  ) {
+  Widget _buildCertificatePlaceholder(Responsive responsive, String name) {
+    double rw(double value) => responsive.fromWidth(value);
+    double rs(double value) => responsive.fromShortest(value);
+
     return Container(
       padding: EdgeInsets.all(rw(12)),
       decoration: BoxDecoration(

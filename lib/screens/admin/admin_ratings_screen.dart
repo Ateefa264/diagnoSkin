@@ -1,21 +1,17 @@
 import 'package:flutter/material.dart';
+import '../../utils/responsive.dart';
 
 class AdminRatingsScreen extends StatelessWidget {
   const AdminRatingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
-    final shortestSide = screenWidth < screenHeight
-        ? screenWidth
-        : screenHeight;
+    final responsive = Responsive(context);
+    double rw(double value) => responsive.fromWidth(value);
+    double rh(double value) => responsive.fromHeight(value);
+    double rs(double value) => responsive.fromShortest(value);
 
-    double rw(double value) => screenWidth * (value / 375);
-    double rh(double value) => screenHeight * (value / 812);
-    double rs(double value) => shortestSide * (value / 375);
-
-    // Mock data - replace with actual backend data
+    // Mock data - replace with actual data from backend
     final List<Map<String, dynamic>> ratings = [
       {
         'doctorName': 'Dr. Sarah Johnson',
@@ -77,18 +73,21 @@ class AdminRatingsScreen extends StatelessWidget {
               itemCount: ratings.length,
               itemBuilder: (context, index) {
                 final rating = ratings[index];
-                return _buildRatingCard(rw, rh, rs, rating);
+                return _buildRatingCard(context, responsive, rating: rating);
               },
             ),
     );
   }
 
   Widget _buildRatingCard(
-    double Function(double) rw,
-    double Function(double) rh,
-    double Function(double) rs,
-    Map<String, dynamic> rating,
-  ) {
+    BuildContext context,
+    Responsive responsive, {
+    required Map<String, dynamic> rating,
+  }) {
+    double rw(double value) => responsive.fromWidth(value);
+    double rh(double value) => responsive.fromHeight(value);
+    double rs(double value) => responsive.fromShortest(value);
+
     return Card(
       margin: EdgeInsets.only(bottom: rh(12)),
       elevation: 0,
@@ -131,9 +130,9 @@ class AdminRatingsScreen extends StatelessWidget {
                       ),
                       SizedBox(height: rh(4)),
                       Row(
-                        children: List.generate(5, (i) {
+                        children: List.generate(5, (index) {
                           return Icon(
-                            i < rating['rating']
+                            index < rating['rating']
                                 ? Icons.star_rounded
                                 : Icons.star_border_rounded,
                             size: rs(16),

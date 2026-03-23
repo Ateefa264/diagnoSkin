@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'video_call.dart';
+import 'package:flutter/material.dart';
+import 'package:diagnoskin/data/chat_data.dart';
 
 class ChatListScreen extends StatelessWidget {
   const ChatListScreen({super.key});
@@ -14,15 +16,14 @@ class ChatListScreen extends StatelessWidget {
 
     final List<Map<String, dynamic>> chats = [
       {
-        'name': 'Dr. Sarah Johnson',
+        'name': 'Dr. Michael Chen',
         'role': 'Dermatologist',
-        'lastMessage':
-            'The results look normal. Continue with the current treatment...',
-        'time': '2 min ago',
+        'lastMessage': 'You can now chat with Dr Chen',
+        'time': '1 min ago',
         'isOnline': true,
       },
       {
-        'name': 'Dr. Michael Chen',
+        'name': 'Dr. Sarah Johnson',
         'role': 'Dermatologist',
         'lastMessage':
             'Thank you for the follow-up images. I\'ll review them soon.',
@@ -65,12 +66,12 @@ class ChatListScreen extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                     builder: (_) => ChatDetailScreen(
-                      doctorName: chat['name'],
-                      isOnline: chat['isOnline'],
+                      chatIndex: index, // pass the index of the chat
                     ),
                   ),
                 );
               },
+
               leading: CircleAvatar(
                 backgroundColor: Colors.grey.shade200,
                 child: Icon(Icons.person_rounded, color: Colors.grey),
@@ -94,51 +95,22 @@ class ChatListScreen extends StatelessWidget {
   }
 }
 
-class ChatDetailScreen extends StatelessWidget {
-  final String doctorName;
-  final bool isOnline;
+class ChatDetailScreen extends StatefulWidget {
+  final int chatIndex; // index of the chat in chatList
 
-  const ChatDetailScreen({
-    super.key,
-    required this.doctorName,
-    required this.isOnline,
-  });
+  const ChatDetailScreen({super.key, required this.chatIndex});
+
+  @override
+  State<ChatDetailScreen> createState() => _ChatDetailScreenState();
+}
+
+class _ChatDetailScreenState extends State<ChatDetailScreen> {
+  final TextEditingController _controller = TextEditingController();
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-    final height = MediaQuery.of(context).size.height;
-
-    double wp(double percent) => width * percent / 100;
-    double hp(double percent) => height * percent / 100;
-
-    final List<Map<String, dynamic>> messages = [
-      {
-        'isMe': false,
-        'text': "Hello! I've reviewed your skin analysis results.",
-        'time': "10:30 AM",
-      },
-      {
-        'isMe': true,
-        'text': "Hi Dr. Johnson, I'm feeling better.",
-        'time': "10:32 AM",
-      },
-      {
-        'isMe': false,
-        'text': "Continue with the current treatment plan for another week.",
-        'time': "10:35 AM",
-      },
-      {
-        'isMe': true,
-        'text': "Thank you! Should I schedule a follow-up?",
-        'time': "10:38 AM",
-      },
-      {
-        'isMe': false,
-        'text': "Yes, let's schedule a check-up in 2 weeks.",
-        'time': "2 min ago",
-      },
-    ];
+    final chat = chatList[widget.chatIndex];
+    final messages = chat['messages'] as List;
 
     return Scaffold(
       appBar: AppBar(
@@ -152,132 +124,107 @@ class ChatDetailScreen extends StatelessWidget {
               backgroundColor: Colors.grey.shade200,
               child: Icon(Icons.person_rounded, color: Colors.grey),
             ),
-            SizedBox(width: wp(2)),
+            SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  doctorName,
-                  style: TextStyle(
-                    fontSize: wp(4),
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black,
-                  ),
+                  chat['name'],
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
                 ),
                 Text(
-                  isOnline ? "Online" : "Offline",
-                  style: TextStyle(fontSize: wp(3), color: Colors.green),
+                  chat['isOnline'] ? "Online" : "Offline",
+                  style: TextStyle(fontSize: 12, color: Colors.green),
                 ),
               ],
             ),
           ],
         ),
-        // actions: [
-        //   IconButton(
-        //     onPressed: () {
-        //       Navigator.push(
-        //         context,
-        //         MaterialPageRoute(
-        //           builder: (_) => CallScreen(doctorName: doctorName),
-        //         ),
-        //       );
-        //     },
-        //     icon: Icon(Icons.call_rounded, color: Colors.green, size: wp(5.5)),
-        //   ),
-        //   IconButton(
-        //     onPressed: () {
-        //       Navigator.push(
-        //         context,
-        //         MaterialPageRoute(
-        //           builder: (_) => VideoCallPage(doctorName: doctorName),
-        //         ),
-        //       );
-        //     },
-        //     icon: Icon(
-        //       Icons.videocam_rounded,
-        //       color: Colors.blue,
-        //       size: wp(5.5),
-        //     ),
-        //   ),
-        // ],
       ),
       backgroundColor: const Color(0xFFF8F9FB),
-      body: Padding(
-        padding: EdgeInsets.all(wp(4)),
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView.builder(
-                itemCount: messages.length,
-                itemBuilder: (context, index) {
-                  final msg = messages[index];
-                  return Align(
-                    alignment: msg['isMe']
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: Container(
-                      margin: EdgeInsets.symmetric(vertical: hp(0.5)),
-                      padding: EdgeInsets.all(wp(3)),
-                      decoration: BoxDecoration(
-                        color: msg['isMe']
-                            ? Colors.blue.shade700
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(wp(2)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            msg['text'],
-                            style: TextStyle(
-                              color: msg['isMe'] ? Colors.white : Colors.black,
-                              fontSize: wp(3.5),
-                            ),
-                          ),
-                          SizedBox(height: hp(0.5)),
-                          Text(
-                            msg['time'],
-                            style: TextStyle(
-                              fontSize: wp(2.5),
-                              color: msg['isMe'] ? Colors.white70 : Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView.builder(
+              padding: EdgeInsets.all(10),
+              itemCount: messages.length,
+              itemBuilder: (context, index) {
+                final msg = messages[index];
+                return Align(
+                  alignment: msg['isMe']
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  child: Container(
+                    margin: EdgeInsets.symmetric(vertical: 5),
+                    padding: EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: msg['isMe'] ? Colors.blue.shade700 : Colors.white,
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                  );
-                },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          msg['text'],
+                          style: TextStyle(
+                            color: msg['isMe'] ? Colors.white : Colors.black,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          msg['time'],
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: msg['isMe'] ? Colors.white70 : Colors.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          _buildMessageInput(messages),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMessageInput(List messages) {
+    return Container(
+      padding: EdgeInsets.all(8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _controller,
+              decoration: InputDecoration(
+                hintText: "Type a message...",
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: "Type a message...",
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: wp(3),
-                        vertical: hp(1),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(wp(2)),
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(width: wp(2)),
-                IconButton(
-                  onPressed: () {},
-                  icon: Icon(
-                    Icons.send_rounded,
-                    color: Colors.blue,
-                    size: wp(5),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+          IconButton(
+            icon: Icon(Icons.send, color: Colors.blue),
+            onPressed: () {
+              if (_controller.text.trim().isEmpty) return;
+
+              final now = TimeOfDay.now().format(context);
+              setState(() {
+                messages.add({
+                  'isMe': true,
+                  'text': _controller.text.trim(),
+                  'time': '11:02',
+                });
+              });
+
+              _controller.clear();
+            },
+          ),
+        ],
       ),
     );
   }

@@ -12,14 +12,42 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
   int selectedTime = 2;
   String appointmentType = "Video Call";
 
-  final List<String> dates = ["Mon 18", "Tue 19", "Wed 20", "Thu 21", "Fri 22"];
+  late List<String> dates;
+
+  @override
+  void initState() {
+    super.initState();
+    dates = generateDates();
+  }
+
+  List<String> generateDates() {
+    List<String> d = [];
+    DateTime today = DateTime.now();
+
+    for (int i = 0; i < 30; i++) {
+      // next 30 days
+      DateTime date = today.add(Duration(days: i));
+      String day = [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun",
+      ][date.weekday - 1];
+      d.add("$day ${date.day}");
+    }
+    return d;
+  }
+
   final List<String> times = [
-    "9:00 AM",
-    "9:30 AM",
-    "10:00 AM",
-    "10:30 AM",
-    "11:00 AM",
     "11:30 AM",
+    "1:00 PM",
+    "1:30 PM",
+    "3:00 PM",
+    "3:30 PM",
+    "4:00 PM",
   ];
 
   @override

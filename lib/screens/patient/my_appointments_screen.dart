@@ -12,8 +12,8 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     {
       "name": "Dr. Michael Chen",
       "specialty": "Dermatologist",
-      "date": "Dec 13, 2025",
-      "time": "10:30 PM",
+      "date": "Dec 12, 2025",
+      "time": "10:00 PM",
       "type": "Chat Consultation",
       "price": 100,
       "status": "Upcoming",

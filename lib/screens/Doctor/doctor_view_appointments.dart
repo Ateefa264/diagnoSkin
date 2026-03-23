@@ -14,7 +14,7 @@ class _DoctorViewAppointmentsPageState
     {
       "patient": "Sarah Johnson",
       "reason": "Follow-up",
-      "date": "Jan 18, 2026",
+      "date": "Dec 12, 2025",
       "time": "10:00 AM",
       "type": "Video Consultation",
       "fee": 0,
