@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'doctor_home_screen.dart';
-import 'doctor_schedule_management_screen.dart';
-import 'doctor_chat_screen.dart';
+import '../../services/doctor_data_service.dart';
 
 class DoctorNotificationsScreen extends StatefulWidget {
   const DoctorNotificationsScreen({super.key});
@@ -12,95 +10,54 @@ class DoctorNotificationsScreen extends StatefulWidget {
 }
 
 class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
-  final List<NotificationItem> _notifications = [
-    NotificationItem(
-      id: '1',
-      type: NotificationType.appointment,
-      title: 'Upcoming Appointment',
-      message: 'You have an appointment with Sarah Johnson at 10:00 AM today',
-      time: DateTime.now().subtract(const Duration(minutes: 3)),
-      isRead: false,
-    ),
-    // NotificationItem(
-    //   id: '2',
-    //   type: NotificationType.appointment,
-    //   title: 'Appointment in 30 mins',
-    //   message: 'Sarah Johnson - Consultation at 10:00 PM',
-    //   time: DateTime.now().subtract(const Duration(hours: 1)),
-    //   isRead: false,
-    // ),
-    NotificationItem(
-      id: '3',
-      type: NotificationType.message,
-      title: 'New Message',
-      message: 'Sarah Johnson sent you a message',
-      time: DateTime.now().subtract(const Duration(minutes: 2)),
-      isRead: false,
-    ),
-    // NotificationItem(
-    //   id: '4',
-    //   type: NotificationType.reschedule,
-    //   title: 'Appointment Rescheduled',
-    //   message: 'Michael Brown has requested to reschedule the appointment',
-    //   time: DateTime.now().subtract(const Duration(hours: 3)),
-    //   isRead: true,
-    // ),
-    NotificationItem(
-      id: '5',
-      type: NotificationType.rating,
-      title: 'New Review',
-      message: 'Michael Brown rated you 4.9 stars with a positive review',
-      time: DateTime.now().subtract(const Duration(hours: 5)),
-      isRead: true,
-    ),
-    NotificationItem(
-      id: '6',
-      type: NotificationType.appointment,
-      title: 'Appointment Confirmed',
-      message: 'New appointment booked by Sarah Johnson for Dec 12 at 10:00 AM',
-      time: DateTime.now().subtract(const Duration(minutes: 3)),
-      isRead: true,
-    ),
-    // NotificationItem(
-    //   id: '7',
-    //   type: NotificationType.message,
-    //   title: 'Message from Patient',
-    //   message: 'Lisa Thompson asked about post-treatment care instructions',
-    //   time: DateTime.now().subtract(const Duration(days: 1)),
-    //   isRead: true,
-    // ),
-    // NotificationItem(
-    //   id: '8',
-    //   type: NotificationType.system,
-    //   title: 'Profile Updated',
-    //   message: 'Your professional profile has been successfully updated',
-    //   time: DateTime.now().subtract(const Duration(days: 2)),
-    //   isRead: true,
-    // ),
-  ];
+  List<Map<String, dynamic>> _notifications = [];
+  bool _loading = true;
+  String? _error;
 
-  void _markAsRead(String id) {
-    setState(() {
-      final notification = _notifications.firstWhere((n) => n.id == id);
-      notification.isRead = true;
-    });
+  @override
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  void _markAllAsRead() {
+  Future<void> _load() async {
     setState(() {
-      for (var notification in _notifications) {
-        notification.isRead = true;
-      }
+      _loading = true;
+      _error = null;
     });
+    try {
+      final data = await DoctorDataService.fetchNotifications();
+      if (!mounted) return;
+      setState(() => _notifications = data);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _markAsRead(String id) async {
+    await DoctorDataService.markNotificationRead(id);
+    await _load();
+  }
+
+  Future<void> _markAllAsRead() async {
+    await DoctorDataService.markAllNotificationsRead();
+    await _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final unreadCount = _notifications.where((n) => !n.isRead).length;
+    final unreadCount = _notifications.where((n) => n['is_read'] != true).length;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FB),
-      body: Column(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
+              : Column(
         children: [
           // Header
           Container(
@@ -160,57 +117,60 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
     );
   }
 
-  Widget _buildNotificationCard(NotificationItem notification) {
+  Widget _buildNotificationCard(Map<String, dynamic> notification) {
     final IconData icon;
     final Color iconColor;
     final Color iconBgColor;
+    final type = (notification['type'] ?? 'system').toString();
+    final isRead = notification['is_read'] == true;
 
-    switch (notification.type) {
-      case NotificationType.appointment:
+    switch (type) {
+      case 'appointment':
         icon = Icons.calendar_today_rounded;
         iconColor = const Color(0xFF3B82F6);
         iconBgColor = const Color(0xFFDCEFFF);
         break;
-      case NotificationType.message:
+      case 'message':
         icon = Icons.chat_bubble_rounded;
         iconColor = const Color(0xFF7C3AED);
         iconBgColor = const Color(0xFFF3E8FF);
         break;
-      case NotificationType.reschedule:
+      case 'reschedule':
         icon = Icons.schedule_rounded;
         iconColor = const Color(0xFFD97706);
         iconBgColor = const Color(0xFFFEF3C7);
         break;
-      case NotificationType.rating:
+      case 'rating':
         icon = Icons.star_rounded;
         iconColor = const Color(0xFFD97706);
         iconBgColor = const Color(0xFFFEF3C7);
         break;
-      case NotificationType.system:
+      case 'system':
+      default:
         icon = Icons.info_rounded;
         iconColor = const Color(0xFF059669);
         iconBgColor = const Color(0xFFDCFDF7);
-        break;
     }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Card(
-        elevation: notification.isRead ? 0 : 2,
-        color: notification.isRead ? Colors.white : const Color(0xFFF8FAFC),
+        elevation: isRead ? 0 : 2,
+        color: isRead ? Colors.white : const Color(0xFFF8FAFC),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: notification.isRead
+            color: isRead
                 ? const Color(0xFFE2E8F0)
                 : const Color(0xFF059669).withOpacity(0.2),
-            width: notification.isRead ? 1 : 2,
+            width: isRead ? 1 : 2,
           ),
         ),
         child: InkWell(
           onTap: () {
-            if (!notification.isRead) {
-              _markAsRead(notification.id);
+            if (!isRead) {
+              final id = notification['id']?.toString();
+              if (id != null) _markAsRead(id);
             }
           },
           borderRadius: BorderRadius.circular(12),
@@ -236,17 +196,17 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              notification.title,
+                              (notification['title'] ?? 'Notification').toString(),
                               style: TextStyle(
                                 fontSize: 16,
-                                fontWeight: notification.isRead
+                                fontWeight: isRead
                                     ? FontWeight.w500
                                     : FontWeight.w600,
                                 color: const Color(0xFF2C3E50),
                               ),
                             ),
                           ),
-                          if (!notification.isRead)
+                          if (!isRead)
                             Container(
                               width: 8,
                               height: 8,
@@ -259,7 +219,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        notification.message,
+                        (notification['message'] ?? '').toString(),
                         style: const TextStyle(
                           fontSize: 14,
                           color: Color(0xFF718096),
@@ -268,7 +228,12 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        _formatTime(notification.time),
+                        _formatTime(
+                          DateTime.tryParse(
+                                (notification['created_at'] ?? '').toString(),
+                              ) ??
+                              DateTime.now(),
+                        ),
                         style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF94A3B8),
@@ -299,24 +264,4 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
       return '${time.month}/${time.day}/${time.year}';
     }
   }
-}
-
-enum NotificationType { appointment, message, reschedule, rating, system }
-
-class NotificationItem {
-  final String id;
-  final NotificationType type;
-  final String title;
-  final String message;
-  final DateTime time;
-  bool isRead;
-
-  NotificationItem({
-    required this.id,
-    required this.type,
-    required this.title,
-    required this.message,
-    required this.time,
-    this.isRead = false,
-  });
 }

@@ -73,6 +73,98 @@ class AuthService {
 
   static Future<void> signOut() => _client.auth.signOut();
 
+  static bool _isMissingTableError(Object error) {
+    return error is PostgrestException && error.code == 'PGRST205';
+  }
+
+  static String _nameFromEmail(String? email) {
+    final localPart = (email ?? '').split('@').first.trim();
+    if (localPart.isEmpty) return 'Doctor';
+    final cleaned = localPart.replaceAll(RegExp(r'[._\-]+'), ' ').trim();
+    if (cleaned.isEmpty) return 'Doctor';
+    return cleaned
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map(
+          (w) =>
+              '${w[0].toUpperCase()}${w.length > 1 ? w.substring(1).toLowerCase() : ''}',
+        )
+        .join(' ');
+  }
+
+  /// Best-effort profile sync for current auth user.
+  /// Keeps DB role/email/phone aligned with auth metadata.
+  static Future<void> ensureProfileForUser(User user) async {
+    final roleFromMeta = roleFromUser(user) ?? SupabaseConfig.rolePatient;
+    final fullName = user.userMetadata?[SupabaseConfig.metaFullName];
+    final phone = user.userMetadata?[SupabaseConfig.metaPhone];
+    final resolvedName = fullName is String && fullName.trim().isNotEmpty
+        ? fullName.trim()
+        : _nameFromEmail(user.email);
+
+    final payload = <String, dynamic>{
+      'id': user.id,
+      'role': roleFromMeta,
+      'email': user.email,
+      'full_name': resolvedName,
+      'phone': phone is String ? phone : null,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+
+    try {
+      await _client.from('profiles').upsert(payload, onConflict: 'id');
+    } catch (e) {
+      if (_isMissingTableError(e)) return;
+      rethrow;
+    }
+  }
+
+  /// Reads role from DB profile first, then falls back to auth metadata.
+  static Future<String?> resolveRole(User user) async {
+    try {
+      final row = await _client
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+      final role = row?['role'];
+      if (role is String && role.isNotEmpty) return role;
+    } catch (e) {
+      if (!_isMissingTableError(e)) rethrow;
+    }
+    return roleFromUser(user);
+  }
+
+  /// Stores doctor verification payload for admin review screen backend.
+  static Future<void> ensureDoctorVerificationRecord(User user) async {
+    if ((await resolveRole(user)) != SupabaseConfig.roleDoctor) return;
+
+    final meta = user.userMetadata ?? <String, dynamic>{};
+    final payload = <String, dynamic>{
+      'doctor_id': user.id,
+      'email': user.email,
+      'cnic': meta['cnic'],
+      'phone': meta[SupabaseConfig.metaPhone],
+      'gender': meta['gender'],
+      'medical_license_file': meta['medical_license_file'],
+      'degree_certificate_file': meta['degree_certificate_file'],
+      'cnic_document_file': meta['cnic_document_file'],
+      'specialization_certificate_file': meta['specialization_certificate_file'],
+      'has_specialization': meta['has_specialization'] == true,
+      'status': 'pending',
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+
+    try {
+      await _client
+          .from('doctor_verifications')
+          .upsert(payload, onConflict: 'doctor_id');
+    } catch (e) {
+      if (_isMissingTableError(e)) return;
+      rethrow;
+    }
+  }
+
   /// Patient signup (user flow).
   static Future<AuthResponse> signUpPatient({
     required String email,
@@ -99,6 +191,11 @@ class AuthService {
     required String cnic,
     required String phone,
     required String gender,
+    required String medicalLicenseFile,
+    required String degreeCertificateFile,
+    required String cnicDocumentFile,
+    required bool hasSpecialization,
+    String? specializationCertificateFile,
   }) {
     return _client.auth.signUp(
       email: email.trim(),
@@ -108,7 +205,13 @@ class AuthService {
         'cnic': cnic.trim(),
         SupabaseConfig.metaPhone: phone.trim(),
         'gender': gender,
+        SupabaseConfig.metaFullName: _nameFromEmail(email),
         SupabaseConfig.metaRole: SupabaseConfig.roleDoctor,
+        'medical_license_file': medicalLicenseFile,
+        'degree_certificate_file': degreeCertificateFile,
+        'cnic_document_file': cnicDocumentFile,
+        'has_specialization': hasSpecialization,
+        'specialization_certificate_file': specializationCertificateFile,
       },
     );
   }

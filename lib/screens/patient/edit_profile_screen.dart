@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/patient_data_service.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final bool isDoctor;
@@ -19,22 +20,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _clinicController = TextEditingController();
   final _licenseController = TextEditingController();
   String? _selectedGender;
+  bool _isLoading = true;
+  bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    // Sample data
-    _nameController.text = widget.isDoctor ? 'Dr. Michael Chen' : 'John Doe';
-    _emailController.text = widget.isDoctor
-        ? 'dr.chen@diagnoskin.com'
-        : 'john.doe@example.com';
-    _phoneController.text = '+1 (555) 123-4567';
-    _addressController.text = '123 Main St, New York, NY 10001';
-    if (widget.isDoctor) {
-      _specializationController.text = 'Dermatologist';
-      _clinicController.text = 'New York Dermatology Center';
-      _licenseController.text = 'DRM-45892-NY';
-    }
+    _loadProfile();
   }
 
   @override
@@ -49,15 +41,60 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _handleSave() {
-    if (_formKey.currentState!.validate()) {
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await PatientDataService.fetchPatientProfile();
+      if (!mounted) return;
+      _nameController.text = (profile?['full_name'] ?? '').toString();
+      _emailController.text = (profile?['email'] ?? '').toString();
+      _phoneController.text = (profile?['phone'] ?? '').toString();
+      _addressController.text = (profile?['address'] ?? '').toString();
+      _selectedGender = profile?['gender']?.toString();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not load profile data.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleSave() async {
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+    try {
+      await PatientDataService.upsertPatientProfile({
+        'full_name': _nameController.text.trim(),
+        'email': _emailController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'address': _addressController.text.trim(),
+        'gender': _selectedGender,
+        'role': 'patient',
+      });
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Profile updated successfully'),
           backgroundColor: Color(0xFF059669),
         ),
       );
-      Navigator.pop(context);
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -78,7 +115,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         surfaceTintColor: Colors.transparent,
         foregroundColor: Colors.black,
       ),
-      body: SingleChildScrollView(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
         padding: EdgeInsets.all(wp(6)),
         child: Form(
           key: _formKey,
@@ -217,7 +256,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _handleSave,
+                  onPressed: _isSaving ? null : _handleSave,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF059669),
                     padding: EdgeInsets.symmetric(vertical: hp(2)),
@@ -225,14 +264,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: Text(
-                    'Save Changes',
-                    style: TextStyle(
-                      fontSize: wp(4),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
+                  child: _isSaving
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'Save Changes',
+                          style: TextStyle(
+                            fontSize: wp(4),
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
               ),
               SizedBox(height: hp(1)),

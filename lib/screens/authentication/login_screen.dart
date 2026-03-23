@@ -3,6 +3,7 @@ import '../../config/supabase_config.dart';
 import '../../services/auth_service.dart';
 import '../patient/home_screen.dart';
 import '../Doctor/doctor_home_screen.dart';
+import 'user_type_selection_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -48,8 +49,11 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
-      final role = AuthService.roleFromUser(user) ??
-          SupabaseConfig.rolePatient;
+      await AuthService.ensureProfileForUser(user);
+      await AuthService.ensureDoctorVerificationRecord(user);
+
+      final role =
+          await AuthService.resolveRole(user) ?? SupabaseConfig.rolePatient;
 
       if (_isDoctor && role != SupabaseConfig.roleDoctor) {
         await AuthService.signOut();
@@ -420,6 +424,29 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Colors.white,
                             ),
                           ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Center(
+                  child: TextButton(
+                    onPressed: _isLoading
+                        ? null
+                        : () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const UserTypeSelectionScreen(),
+                              ),
+                            );
+                          },
+                    child: const Text(
+                      'No account? Sign up instead',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF4A5568),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),

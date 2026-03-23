@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/doctor_data_service.dart';
 
 class DoctorViewAppointmentsPage extends StatefulWidget {
   const DoctorViewAppointmentsPage({super.key});
@@ -10,38 +11,32 @@ class DoctorViewAppointmentsPage extends StatefulWidget {
 
 class _DoctorViewAppointmentsPageState
     extends State<DoctorViewAppointmentsPage> {
-  List<Map<String, dynamic>> appointments = [
-    {
-      "patient": "Sarah Johnson",
-      "reason": "Follow-up",
-      "date": "Dec 12, 2025",
-      "time": "10:00 AM",
-      "type": "Video Consultation",
-      "fee": 0,
-      "status": "Upcoming",
-      "image": "assets/patient1.png",
-    },
-    {
-      "patient": "Michael Brown",
-      "reason": "Follow-up",
-      "date": "Jan 10, 2026",
-      "time": "11:30 AM",
-      "type": "In-person",
-      "fee": 0,
-      "status": "Upcoming",
-      "image": "assets/patient2.png",
-    },
-    {
-      "patient": "Emma Wilson",
-      "reason": "Initial Consultation",
-      "date": "Dec 5, 2025",
-      "time": "02:00 PM",
-      "type": "Video Call",
-      "fee": 0,
-      "status": "Cancelled",
-      "image": "assets/patient3.png",
-    },
-  ];
+  List<Map<String, dynamic>> appointments = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAppointments();
+  }
+
+  Future<void> _loadAppointments() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await DoctorDataService.fetchDoctorAppointments();
+      if (!mounted) return;
+      setState(() => appointments = data);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   Color statusColor(String status) {
     switch (status) {
@@ -58,6 +53,15 @@ class _DoctorViewAppointmentsPageState
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Appointments')),
+        body: Center(child: Text(_error!, style: const TextStyle(color: Colors.red))),
+      );
+    }
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
@@ -115,14 +119,14 @@ class _DoctorViewAppointmentsPageState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                appt["patient"],
+                                (appt["patient_name"] ?? 'Patient').toString(),
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               Text(
-                                appt["reason"],
+                                (appt["notes"] ?? 'Consultation').toString(),
                                 style: const TextStyle(color: Colors.grey),
                               ),
                               const SizedBox(height: 6),
@@ -136,7 +140,7 @@ class _DoctorViewAppointmentsPageState
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    "${appt["date"]} • ${appt["time"]}",
+                                    "${appt["appointment_date"]?.toString().split('T').first ?? ''} • ${appt["appointment_time"] ?? ''}",
                                     style: const TextStyle(color: Colors.grey),
                                   ),
                                 ],
@@ -145,7 +149,7 @@ class _DoctorViewAppointmentsPageState
                               Row(
                                 children: [
                                   Icon(
-                                    appt["type"] == "Video Call"
+                                    appt["type"] == "Video Call" || appt["type"] == "Video Consultation"
                                         ? Icons.videocam_outlined
                                         : Icons.person_outline,
                                     size: 16,
@@ -153,7 +157,7 @@ class _DoctorViewAppointmentsPageState
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    appt["type"],
+                                    (appt["type"] ?? '').toString(),
                                     style: const TextStyle(color: Colors.grey),
                                   ),
                                 ],
@@ -174,20 +178,43 @@ class _DoctorViewAppointmentsPageState
                               ),
                               decoration: BoxDecoration(
                                 color: statusColor(
-                                  appt["status"],
+                                  (appt["status"] ?? 'Upcoming').toString(),
                                 ).withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                appt["status"],
+                                (appt["status"] ?? 'Upcoming').toString(),
                                 style: TextStyle(
-                                  color: statusColor(appt["status"]),
+                                  color: statusColor((appt["status"] ?? 'Upcoming').toString()),
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                             const SizedBox(height: 8),
+                            PopupMenuButton<String>(
+                              onSelected: (value) async {
+                                final id = appt['id']?.toString();
+                                if (id == null || id.isEmpty) return;
+                                await DoctorDataService.updateAppointmentStatus(
+                                  appointmentId: id,
+                                  status: value,
+                                );
+                                await _loadAppointments();
+                              },
+                              itemBuilder: (context) => const [
+                                PopupMenuItem(value: 'Upcoming', child: Text('Mark Upcoming')),
+                                PopupMenuItem(value: 'Completed', child: Text('Mark Completed')),
+                                PopupMenuItem(value: 'Cancelled', child: Text('Mark Cancelled')),
+                              ],
+                              child: const Text(
+                                'Update',
+                                style: TextStyle(
+                                  color: Color(0xFF4A56E2),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
 
                             if (appt["status"] == "Completed") ...[
                               if (appt.containsKey('rating') &&

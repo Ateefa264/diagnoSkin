@@ -7,6 +7,7 @@ import '../patient/journal.dart';
 import '../patient/book_appointment_screen.dart';
 import '../patient/chat_list_screen.dart';
 import 'doctor_reccomentations_screen.dart';
+import '../../services/patient_data_service.dart';
 
 class DoctorRecommendationPage extends StatefulWidget {
   const DoctorRecommendationPage({super.key});
@@ -18,36 +19,23 @@ class DoctorRecommendationPage extends StatefulWidget {
 
 class _DoctorRecommendationPageState extends State<DoctorRecommendationPage> {
   int _selectedIndex = 2;
+  List<Map<String, dynamic>> doctors = [];
+  bool _loading = true;
 
-  final List<Map<String, dynamic>> doctors = [
-    {
-      "name": "Dr. Sarah Johnson",
-      "specialty": "Dermatologist",
-      "rating": 4.8,
-      "experience": "12 years",
-      "location": "New York, NY",
-      "price": 150,
-      "image": "assets/doctor1.png",
-    },
-    {
-      "name": "Dr. Michael Chen",
-      "specialty": "Dermatologist",
-      "rating": 4.9,
-      "experience": "15 years",
-      "location": "Los Angeles, CA",
-      "price": 180,
-      "image": "assets/doctor2.png",
-    },
-    {
-      "name": "Dr. Emily Rodriguez",
-      "specialty": "Cosmetic Dermatologist",
-      "rating": 4.7,
-      "experience": "10 years",
-      "location": "Miami, FL",
-      "price": 120,
-      "image": "assets/doctor3.png",
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadDoctors();
+  }
+
+  Future<void> _loadDoctors() async {
+    final rows = await PatientDataService.fetchDoctors();
+    if (!mounted) return;
+    setState(() {
+      doctors = rows;
+      _loading = false;
+    });
+  }
 
   void _onItemTapped(int index) {
     setState(() => _selectedIndex = index);
@@ -132,21 +120,18 @@ class _DoctorRecommendationPageState extends State<DoctorRecommendationPage> {
             const SizedBox(height: 16),
 
             Expanded(
-              child: ListView.builder(
-                itemCount: doctors.length,
-                itemBuilder: (context, index) {
-                  final doc = doctors[index];
-                  return DoctorCard(
-                    name: doc["name"],
-                    specialty: doc["specialty"],
-                    rating: doc["rating"],
-                    experience: doc["experience"],
-                    location: doc["location"],
-                    price: doc["price"],
-                    imagePath: doc["image"],
-                  );
-                },
-              ),
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView.builder(
+                      itemCount: doctors.length,
+                      itemBuilder: (context, index) {
+                        final doc = doctors[index];
+                        return DoctorCard(
+                          name: (doc["full_name"] ?? 'Doctor').toString(),
+                          specialty: (doc["specialization"] ?? 'Specialist').toString(),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -276,19 +261,13 @@ class _DoctorRecommendationPageState extends State<DoctorRecommendationPage> {
 }
 
 class DoctorCard extends StatelessWidget {
-  final String name, specialty, experience, location, imagePath;
-  final double rating;
-  final int price;
+  final String name;
+  final String specialty;
 
   const DoctorCard({
     super.key,
     required this.name,
     required this.specialty,
-    required this.rating,
-    required this.experience,
-    required this.location,
-    required this.price,
-    required this.imagePath,
   });
 
   @override
@@ -311,7 +290,11 @@ class DoctorCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(radius: 28, backgroundImage: AssetImage(imagePath)),
+              const CircleAvatar(
+                radius: 28,
+                backgroundColor: Color(0xFFE6E9F4),
+                child: Icon(Icons.person_rounded, color: Color(0xFF4A5568)),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -325,40 +308,7 @@ class DoctorCard extends StatelessWidget {
                       ),
                     ),
                     Text(specialty, style: const TextStyle(color: Colors.grey)),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(Icons.star, size: 18, color: Colors.orange),
-                        const SizedBox(width: 4),
-                        Text("$rating"),
-                        const SizedBox(width: 10),
-                        Text(
-                          "• $experience",
-                          style: const TextStyle(color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 16,
-                          color: Colors.grey,
-                        ),
-                        Text(
-                          location,
-                          style: const TextStyle(color: Colors.grey),
-                        ),
-                      ],
-                    ),
                   ],
-                ),
-              ),
-              Text(
-                "\$$price",
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
                 ),
               ),
             ],

@@ -4,8 +4,7 @@ import 'doctor_notification_screen.dart';
 import 'doctor_schedule_management_screen.dart';
 import 'doctor_chat_screen.dart';
 import 'doctor_view_appointments.dart';
-//import 'appointments_screen.dart';
-//import 'chat_screen.dart';
+import '../../services/doctor_data_service.dart';
 
 class DoctorHomeScreen extends StatefulWidget {
   const DoctorHomeScreen({super.key});
@@ -115,19 +114,71 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
 }
 
 // Doctor Dashboard Screen
-class DoctorDashboardScreen extends StatelessWidget {
+class DoctorDashboardScreen extends StatefulWidget {
   const DoctorDashboardScreen({super.key});
 
   @override
+  State<DoctorDashboardScreen> createState() => _DoctorDashboardScreenState();
+}
+
+class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic>? _data;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await DoctorDataService.fetchDashboardData();
+      if (!mounted) return;
+      setState(() => _data = data);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(_error!, style: const TextStyle(color: Colors.red)),
+        ),
+      );
+    }
+    final profile = (_data?['profile'] as Map<String, dynamic>? ?? {});
+    final stats = (_data?['stats'] as Map<String, dynamic>? ?? {});
+    final todayAppointments =
+        (_data?['todayAppointments'] as List?)?.cast<Map<String, dynamic>>() ??
+            <Map<String, dynamic>>[];
+
+    final doctorName = (profile['full_name'] ?? 'Doctor').toString();
+    final avgRating = (stats['averageRating'] ?? 0.0) as num;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Welcome Section
-          const Text(
-            'Welcome back, Dr. Chen!',
+          Text(
+            'Welcome back, $doctorName!',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w600,
@@ -135,8 +186,8 @@ class DoctorDashboardScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'You have 2 appointments today',
+          Text(
+            'You have ${todayAppointments.length} appointments today',
             style: TextStyle(fontSize: 16, color: Color(0xFF718096)),
           ),
           const SizedBox(height: 24),
@@ -147,8 +198,8 @@ class DoctorDashboardScreen extends StatelessWidget {
               Expanded(
                 child: _buildStatCard(
                   icon: Icons.people_rounded,
-                  value: '2',
-                  label: 'Total Patients',
+                  value: '${stats['totalAppointments'] ?? 0}',
+                  label: 'Total Appointments',
                   color: const Color(0xFF7C3AED),
                 ),
               ),
@@ -156,7 +207,7 @@ class DoctorDashboardScreen extends StatelessWidget {
               Expanded(
                 child: _buildStatCard(
                   icon: Icons.star_rounded,
-                  value: '4.9',
+                  value: avgRating == 0 ? '-' : avgRating.toStringAsFixed(1),
                   label: 'Rating',
                   color: const Color(0xFFD97706),
                 ),
@@ -169,8 +220,8 @@ class DoctorDashboardScreen extends StatelessWidget {
               Expanded(
                 child: _buildStatCard(
                   icon: Icons.calendar_today_rounded,
-                  value: '18',
-                  label: 'This Week',
+                  value: '${stats['upcomingAppointments'] ?? 0}',
+                  label: 'Upcoming',
                   color: const Color(0xFF3B82F6),
                 ),
               ),
@@ -178,8 +229,8 @@ class DoctorDashboardScreen extends StatelessWidget {
               Expanded(
                 child: _buildStatCard(
                   icon: Icons.schedule_rounded,
-                  value: '28h',
-                  label: 'Active Hours',
+                  value: '${stats['unreadNotifications'] ?? 0}',
+                  label: 'Unread Alerts',
                   color: const Color(0xFF059669),
                 ),
               ),
@@ -275,64 +326,32 @@ class DoctorDashboardScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          _buildAppointmentCard(
-            patientName: 'Sarah Johnson',
-            time: '10:00 AM',
-            type: 'Video Consultation',
-            status: 'Upcoming',
-            statusColor: const Color(0xFF3B82F6),
-          ),
-          const SizedBox(height: 8),
-          _buildAppointmentCard(
-            patientName: 'Michael Brown',
-            time: '11:30 AM',
-            type: 'Follow-up',
-            status: 'Upcoming',
-            statusColor: const Color(0xFF3B82F6),
-          ),
-          const SizedBox(height: 8),
-          // _buildAppointmentCard(
-          //   patientName: 'Emma Wilson',
-          //   time: '02:00 PM',
-          //   type: 'Initial Consultation',
-          //   status: 'Pending',
-          //   statusColor: const Color(0xFFD97706),
-          // ),
-          // const SizedBox(height: 24),
-
-          // Recent Activity
-          const Text(
-            'Recent Activity',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF2C3E50),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _buildActivityCard(
-            icon: Icons.chat_bubble_rounded,
-            title: 'New message from patient',
-            subtitle: 'Sarah Johnson sent you a message',
-            time: '2 min ago',
-            color: const Color(0xFF7C3AED),
-          ),
-          const SizedBox(height: 8),
-          _buildActivityCard(
-            icon: Icons.star_rounded,
-            title: 'New appointment scheduled',
-            subtitle: 'Sarah Johnson patient booked an appointment',
-            time: '3 min ago',
-            color: const Color(0xFFD97706),
-          ),
-          const SizedBox(height: 8),
-          _buildActivityCard(
-            icon: Icons.calendar_today_rounded,
-            title: 'Appointment rescheduled',
-            subtitle: 'Michael Brown requested a reschedule',
-            time: '3 hours ago',
-            color: const Color(0xFF3B82F6),
-          ),
+          if (todayAppointments.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('No appointments scheduled for today.'),
+              ),
+            )
+          else
+            ...todayAppointments.take(3).map((appt) {
+              final status = (appt['status'] ?? 'Upcoming').toString();
+              final color = status == 'Completed'
+                  ? const Color(0xFF059669)
+                  : status == 'Cancelled'
+                      ? const Color(0xFFEF4444)
+                      : const Color(0xFF3B82F6);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _buildAppointmentCard(
+                  patientName: (appt['patient_name'] ?? 'Patient').toString(),
+                  time: (appt['appointment_time'] ?? '').toString(),
+                  type: (appt['type'] ?? 'Consultation').toString(),
+                  status: status,
+                  statusColor: color,
+                ),
+              );
+            }),
           const SizedBox(height: 20),
         ],
       ),
@@ -496,60 +515,6 @@ class DoctorDashboardScreen extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActivityCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String time,
-    required Color color,
-  }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, size: 20, color: color),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF2C3E50),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF718096),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              time,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF718096)),
             ),
           ],
         ),

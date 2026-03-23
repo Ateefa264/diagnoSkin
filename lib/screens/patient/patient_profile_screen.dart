@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'edit_profile_screen.dart';
 import '../../services/patient_data_service.dart';
+import '../../services/auth_service.dart';
 import '../privacy&help/help_support_screen.dart';
 import '../privacy&help/privacy_security_screen.dart';
+import '../authentication/login_screen.dart';
 
 class PatientProfileScreen extends StatefulWidget {
   const PatientProfileScreen({super.key});
@@ -16,6 +18,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
   Map<String, dynamic>? _stats;
   bool _loading = true;
   String? _error;
+  bool _logoutLoading = false;
 
   @override
   void initState() {
@@ -301,11 +304,13 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       title: 'Edit Profile',
                       color: const Color(0xFF7C3AED),
                       onTap: () {
-                        Navigator.of(context).push(
+                        Navigator.of(context).push<bool>(
                           MaterialPageRoute(
                             builder: (_) => const EditProfileScreen(),
                           ),
-                        );
+                        ).then((didUpdate) {
+                          if (didUpdate == true) _loadProfile();
+                        });
                       },
                     ),
                     // const SizedBox(height: 8),
@@ -347,7 +352,36 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () {},
+                        onPressed: _logoutLoading
+                            ? null
+                            : () async {
+                                setState(() => _logoutLoading = true);
+                                try {
+                                  await AuthService.signOut();
+                                  if (!mounted) return;
+                                  Navigator.pushAndRemoveUntil(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const LoginScreen(),
+                                    ),
+                                    (route) => false,
+                                  );
+                                } catch (e) {
+                                  if (!mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Logout failed: ${e.toString()}',
+                                      ),
+                                      backgroundColor: const Color(0xFFEF4444),
+                                    ),
+                                  );
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _logoutLoading = false);
+                                  }
+                                }
+                              },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFFEF4444),
@@ -361,20 +395,26 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                           ),
                           elevation: 0,
                         ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.logout_rounded),
-                            SizedBox(width: 8),
-                            Text(
-                              'Logout',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
+                        child: _logoutLoading
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.logout_rounded),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Logout',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                     const SizedBox(height: 24),

@@ -1,4 +1,4 @@
-# Supabase Backend Setup (Patient APIs)
+# Supabase Backend Setup (Patient + Doctor APIs)
 
 This project now uses real Supabase tables for patient flows.  
 If you see errors like:
@@ -24,6 +24,7 @@ Copy-paste and execute:
 This creates:
 
 - `profiles`
+- `doctor_verifications`
 - `journal_entries`
 - `reminders`
 - `scan_history`
@@ -32,6 +33,10 @@ This creates:
 - `complaints`
 - `chats`
 - `ai_chat_history`
+- `doctor_availability`
+- `chat_threads`
+- `chat_messages`
+- `doctor_notifications`
 
 And RLS policies for authenticated users.
 

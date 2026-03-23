@@ -10,10 +10,12 @@ class BookAppointmentPage extends StatefulWidget {
 
 class _BookAppointmentPageState extends State<BookAppointmentPage> {
   List<Map<String, dynamic>> _doctors = [];
+  List<String> _availableTimes = [];
   int _selectedDoctor = 0;
   bool _loadingDoctors = true;
+  bool _loadingTimes = false;
   int selectedDate = 1;
-  int selectedTime = 2;
+  int selectedTime = 0;
   String appointmentType = "Video Call";
 
   late List<String> dates;
@@ -29,8 +31,30 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
     try {
       final data = await PatientDataService.fetchDoctors();
       setState(() => _doctors = data);
+      if (data.isNotEmpty) {
+        await _loadAvailableTimes();
+      }
     } finally {
       if (mounted) setState(() => _loadingDoctors = false);
+    }
+  }
+
+  Future<void> _loadAvailableTimes() async {
+    if (_doctors.isEmpty) return;
+    setState(() => _loadingTimes = true);
+    try {
+      final chosenDate = DateTime.now().add(Duration(days: selectedDate));
+      final times = await PatientDataService.fetchAvailableDoctorSlots(
+        doctorId: _doctors[_selectedDoctor]['id'].toString(),
+        appointmentDate: chosenDate,
+      );
+      if (!mounted) return;
+      setState(() {
+        _availableTimes = times;
+        selectedTime = 0;
+      });
+    } finally {
+      if (mounted) setState(() => _loadingTimes = false);
     }
   }
 
@@ -54,15 +78,6 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
     }
     return d;
   }
-
-  final List<String> times = [
-    "11:30 AM",
-    "1:00 PM",
-    "1:30 PM",
-    "3:00 PM",
-    "3:30 PM",
-    "4:00 PM",
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -108,8 +123,9 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
                       Text(
                         _loadingDoctors || _doctors.isEmpty
                             ? "Loading doctor..."
-                            : (_doctors[_selectedDoctor]['full_name'] ??
-                                      'Doctor')
+                            : ((_doctors[_selectedDoctor]['full_name'] ??
+                                        _doctors[_selectedDoctor]['email']) ??
+                                    'Doctor')
                                   .toString(),
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
@@ -120,7 +136,7 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
                         _loadingDoctors || _doctors.isEmpty
                             ? ""
                             : (_doctors[_selectedDoctor]['specialization'] ??
-                                      'Specialist')
+                                      'General Doctor')
                                   .toString(),
                         style: TextStyle(color: Colors.grey),
                       ),
@@ -152,13 +168,26 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
                 (i) => DropdownMenuItem<int>(
                   value: i,
                   child: Text(
-                    (_doctors[i]['full_name'] ?? 'Doctor').toString(),
+                    ((_doctors[i]['full_name'] ?? _doctors[i]['email']) ??
+                            'Doctor')
+                        .toString(),
                   ),
                 ),
               ),
               onChanged: (v) {
-                if (v != null) setState(() => _selectedDoctor = v);
+                if (v != null) {
+                  setState(() => _selectedDoctor = v);
+                  _loadAvailableTimes();
+                }
               },
+            ),
+          if (!_loadingDoctors && _doctors.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'No doctors available yet. Ensure doctor account is created and logged in once.',
+                style: TextStyle(color: Colors.grey),
+              ),
             ),
           const SizedBox(height: 16),
 
@@ -178,7 +207,10 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
               itemBuilder: (context, i) {
                 bool isSelected = i == selectedDate;
                 return GestureDetector(
-                  onTap: () => setState(() => selectedDate = i),
+                  onTap: () {
+                    setState(() => selectedDate = i);
+                    _loadAvailableTimes();
+                  },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
@@ -222,43 +254,57 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
           ),
           const SizedBox(height: 10),
 
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: times.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 3,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-            ),
-            itemBuilder: (context, i) {
-              bool isSelected = i == selectedTime;
-              return GestureDetector(
-                onTap: () => setState(() => selectedTime = i),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFF4A56E2) : Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 4,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Text(
-                      times[i],
-                      style: TextStyle(
-                        color: isSelected ? Colors.white : Colors.black87,
+          if (_loadingTimes)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_availableTimes.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'No free slots for this doctor on selected date.',
+                style: TextStyle(color: Colors.grey),
+              ),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _availableTimes.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 3,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+              ),
+              itemBuilder: (context, i) {
+                bool isSelected = i == selectedTime;
+                return GestureDetector(
+                  onTap: () => setState(() => selectedTime = i),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFF4A56E2) : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 4,
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Text(
+                        _availableTimes[i],
+                        style: TextStyle(
+                          color: isSelected ? Colors.white : Colors.black87,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
 
           const SizedBox(height: 25),
 
@@ -297,14 +343,14 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
               ),
             ),
             onPressed: () {
-              if (_doctors.isEmpty) return;
+              if (_doctors.isEmpty || _availableTimes.isEmpty) return;
               final chosenDate = DateTime.now().add(
                 Duration(days: selectedDate),
               );
               PatientDataService.bookAppointment(
                 doctorId: _doctors[_selectedDoctor]['id'].toString(),
                 appointmentDate: chosenDate,
-                appointmentTime: times[selectedTime],
+                appointmentTime: _availableTimes[selectedTime],
                 appointmentType: appointmentType,
               ).then((_) {
                 if (!mounted) return;

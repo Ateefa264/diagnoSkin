@@ -90,6 +90,11 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
         cnic: _cnicController.text,
         phone: _phoneController.text,
         gender: _selectedGender ?? '',
+        medicalLicenseFile: _medicalLicenseName!,
+        degreeCertificateFile: _degreeCertificateName!,
+        cnicDocumentFile: _cnicFileName!,
+        hasSpecialization: _hasSpecialization,
+        specializationCertificateFile: _specializationCertificateName,
       );
 
       if (!mounted) return;

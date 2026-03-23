@@ -20,6 +20,28 @@ class PatientDataService {
     );
   }
 
+  static String _dateOnlyLocal(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  static String _displayNameFromEmail(String? email) {
+    final localPart = (email ?? '').split('@').first.trim();
+    if (localPart.isEmpty) return 'Doctor';
+    final cleaned = localPart.replaceAll(RegExp(r'[._\-]+'), ' ').trim();
+    if (cleaned.isEmpty) return 'Doctor';
+    return cleaned
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map(
+          (w) =>
+              '${w[0].toUpperCase()}${w.length > 1 ? w.substring(1).toLowerCase() : ''}',
+        )
+        .join(' ');
+  }
+
   static Future<List<Map<String, dynamic>>> fetchAppointments() async {
     try {
       final data = await _client
@@ -165,6 +187,20 @@ class PatientDataService {
     }
   }
 
+  static Future<void> upsertPatientProfile(Map<String, dynamic> payload) async {
+    try {
+      final sanitized = Map<String, dynamic>.from(payload)
+        ..removeWhere((key, value) => value == null);
+      sanitized['id'] = _uid;
+      sanitized['updated_at'] = DateTime.now().toIso8601String();
+
+      await _client.from('profiles').upsert(sanitized, onConflict: 'id');
+    } catch (e) {
+      if (_isMissingTableError(e)) throw _setupRequired('profiles');
+      rethrow;
+    }
+  }
+
   static Future<Map<String, dynamic>> fetchPatientStats() async {
     try {
       final scans = await _client
@@ -199,10 +235,18 @@ class PatientDataService {
     try {
       final data = await _client
           .from('profiles')
-          .select('id, full_name, specialization')
+          .select('id, full_name, specialization, email')
           .eq('role', 'doctor')
           .order('full_name');
-      return List<Map<String, dynamic>>.from(data);
+      final doctors = List<Map<String, dynamic>>.from(data);
+      return doctors.map((d) {
+        final fullName = (d['full_name'] ?? '').toString().trim();
+        if (fullName.isNotEmpty) return d;
+        return {
+          ...d,
+          'full_name': _displayNameFromEmail(d['email']?.toString()),
+        };
+      }).toList();
     } catch (e) {
       if (_isMissingTableError(e)) return [];
       rethrow;
@@ -251,16 +295,147 @@ class PatientDataService {
     required String appointmentType,
   }) async {
     try {
-      await _client.from('appointments').insert({
+      final patientProfile = await _client
+          .from('profiles')
+          .select('full_name, email')
+          .eq('id', _uid)
+          .maybeSingle();
+      final doctorProfile = await _client
+          .from('profiles')
+          .select('full_name, specialization')
+          .eq('id', doctorId)
+          .maybeSingle();
+
+      final patientName = (patientProfile?['full_name'] ?? 'Patient').toString();
+      final patientEmail = (patientProfile?['email'] ?? '').toString();
+      final doctorName = (doctorProfile?['full_name'] ?? 'Doctor').toString();
+      final specialty = (doctorProfile?['specialization'] ?? '').toString();
+
+      final inserted = await _client
+          .from('appointments')
+          .insert({
+            'patient_id': _uid,
+            'patient_name': patientName,
+            'patient_email': patientEmail,
+            'doctor_id': doctorId,
+            'doctor_name': doctorName,
+            'specialty': specialty,
+            'appointment_date': appointmentDate.toIso8601String(),
+            'appointment_time': appointmentTime,
+            'type': appointmentType,
+            'status': 'Upcoming',
+          })
+          .select('id')
+          .maybeSingle();
+
+      final appointmentId = inserted?['id']?.toString();
+
+      if (appointmentId != null && appointmentId.isNotEmpty) {
+        await _client.from('doctor_notifications').insert({
+          'doctor_id': doctorId,
+          'title': 'New Appointment',
+          'message':
+              '$patientName booked $appointmentType on ${appointmentDate.toLocal().toString().split(' ').first} at $appointmentTime.',
+          'type': 'appointment',
+          'related_appointment_id': appointmentId,
+        });
+      }
+
+      await _client.from('chat_threads').upsert({
         'patient_id': _uid,
         'doctor_id': doctorId,
-        'appointment_date': appointmentDate.toIso8601String(),
-        'appointment_time': appointmentTime,
-        'type': appointmentType,
-        'status': 'Upcoming',
+        'patient_name': patientName,
+        'doctor_name': doctorName,
+        'last_message': 'Appointment booked',
+        'updated_at': DateTime.now().toIso8601String(),
+      }, onConflict: 'patient_id,doctor_id');
+
+      await _client.from('chats').upsert({
+        'patient_id': _uid,
+        'doctor_id': doctorId,
+        'doctor_name': doctorName,
+        'name': doctorName,
+        'role': 'Doctor',
+        'last_message': 'Appointment booked',
+        'time': 'Now',
+        'updated_at': DateTime.now().toIso8601String(),
       });
     } catch (e) {
       if (_isMissingTableError(e)) throw _setupRequired('appointments');
+      rethrow;
+    }
+  }
+
+  static Future<List<String>> fetchAvailableDoctorSlots({
+    required String doctorId,
+    required DateTime appointmentDate,
+  }) async {
+    try {
+      final dayOfWeek = appointmentDate.weekday;
+      final dateOnly = _dateOnlyLocal(appointmentDate);
+
+      final recurringAvailabilityRows = await _client
+          .from('doctor_availability')
+          .select('start_time, end_time, is_available')
+          .eq('doctor_id', doctorId)
+          .eq('day_of_week', dayOfWeek)
+          .isFilter('available_date', null)
+          .eq('is_available', true)
+          .order('start_time');
+
+      final dateSpecificAvailabilityRows = await _client
+          .from('doctor_availability')
+          .select('start_time, end_time, is_available')
+          .eq('doctor_id', doctorId)
+          .eq('available_date', dateOnly)
+          .eq('is_available', true)
+          .order('start_time');
+
+      final bookedRows = await _client
+          .from('appointments')
+          .select('appointment_time')
+          .eq('doctor_id', doctorId)
+          .gte(
+            'appointment_date',
+            DateTime(
+              appointmentDate.year,
+              appointmentDate.month,
+              appointmentDate.day,
+            ).toIso8601String(),
+          )
+          .lt(
+            'appointment_date',
+            DateTime(
+              appointmentDate.year,
+              appointmentDate.month,
+              appointmentDate.day + 1,
+            ).toIso8601String(),
+          )
+          .neq('status', 'Cancelled');
+
+      final booked = bookedRows
+          .map((e) => (e['appointment_time'] ?? '').toString())
+          .where((e) => e.isNotEmpty)
+          .toSet();
+
+      final allRows = [
+        ...dateSpecificAvailabilityRows,
+        ...recurringAvailabilityRows,
+      ];
+
+      final allSlots = allRows
+          .map(
+            (e) =>
+                '${(e['start_time'] ?? '').toString()} - ${(e['end_time'] ?? '').toString()}',
+          )
+          .where((e) => !e.startsWith(' - '))
+          .toSet()
+          .toList()
+        ..sort();
+
+      return allSlots.where((slot) => !booked.contains(slot)).toList();
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
       rethrow;
     }
   }

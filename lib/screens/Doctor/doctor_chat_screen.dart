@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
-import '../patient/chat_list_screen.dart';
-import '../patient/video_call.dart';
-import 'doctor_home_screen.dart';
-import 'doctor_schedule_management_screen.dart';
-import 'doctor_notification_screen.dart';
+import '../../services/doctor_data_service.dart';
 
 class DoctorChatScreen extends StatefulWidget {
   const DoctorChatScreen({super.key});
@@ -13,50 +9,31 @@ class DoctorChatScreen extends StatefulWidget {
 }
 
 class _DoctorChatScreenState extends State<DoctorChatScreen> {
-  int _currentIndex = 2; // Chat
+  List<Map<String, dynamic>> chats = [];
+  bool _loading = true;
+  String? _error;
 
-  final List<Map<String, dynamic>> chats = [
-    {
-      'name': ' Sarah Johnson',
-      'role': 'Patient',
-      'lastMessage': 'hello',
-      'time': '2 min ago',
-      'isOnline': true,
-    },
-    {
-      'name': 'Emily Clark',
-      'role': 'Patient',
-      'lastMessage': 'Can I get a prescription refill?',
-      'time': '1 hour ago',
-      'isOnline': false,
-    },
-    {
-      'name': 'Admin Support',
-      'role': 'Support',
-      'lastMessage': 'New booking has been made.',
-      'time': '3 hours ago',
-      'isOnline': true,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
-  void _onNavTap(int index) {
-    if (index == _currentIndex) return;
-    Widget dest = const DoctorHomeScreen();
-    switch (index) {
-      case 0:
-        dest = const DoctorHomeScreen();
-        break;
-      case 1:
-        dest = const DoctorScheduleManagementScreen();
-        break;
-      case 2:
-        dest = const DoctorChatScreen();
-        break;
-      case 3:
-        dest = const DoctorNotificationsScreen();
-        break;
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await DoctorDataService.fetchChatThreads();
+      if (!mounted) return;
+      setState(() => chats = data);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => dest));
   }
 
   @override
@@ -78,45 +55,153 @@ class _DoctorChatScreenState extends State<DoctorChatScreen> {
         foregroundColor: Colors.black,
       ),
       backgroundColor: const Color(0xFFF8F9FB),
-      body: ListView.builder(
-        padding: EdgeInsets.all(wp(4)),
-        itemCount: chats.length,
-        itemBuilder: (context, index) {
-          final chat = chats[index];
-          return Card(
-            margin: EdgeInsets.only(bottom: hp(1.5)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(wp(3)),
-            ),
-            child: ListTile(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ChatDetailScreen(
-                      chatIndex: index, // REQUIRED
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
+              : chats.isEmpty
+                  ? const Center(child: Text('No conversations yet.'))
+                  : ListView.builder(
+                      padding: EdgeInsets.all(wp(4)),
+                      itemCount: chats.length,
+                      itemBuilder: (context, index) {
+                        final chat = chats[index];
+                        return Card(
+                          margin: EdgeInsets.only(bottom: hp(1.5)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(wp(3)),
+                          ),
+                          child: ListTile(
+                            onTap: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => DoctorChatDetailScreen(
+                                    threadId: (chat['id'] ?? '').toString(),
+                                    title: (chat['patient_name'] ?? 'Patient').toString(),
+                                  ),
+                                ),
+                              );
+                              await _load();
+                            },
+                            leading: CircleAvatar(
+                              backgroundColor: Colors.grey.shade200,
+                              child: const Icon(Icons.person_rounded, color: Colors.grey),
+                            ),
+                            title: Text(
+                              (chat['patient_name'] ?? 'Patient').toString(),
+                              style: TextStyle(fontSize: wp(4), fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text(
+                              (chat['last_message'] ?? '').toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: wp(3.5)),
+                            ),
+                            trailing: Text(
+                              (chat['updated_at'] ?? '').toString().split('T').first,
+                              style: TextStyle(fontSize: wp(3)),
+                            ),
+                          ),
+                        );
+                      },
                     ),
+    );
+  }
+}
+
+class DoctorChatDetailScreen extends StatefulWidget {
+  final String threadId;
+  final String title;
+  const DoctorChatDetailScreen({
+    super.key,
+    required this.threadId,
+    required this.title,
+  });
+
+  @override
+  State<DoctorChatDetailScreen> createState() => _DoctorChatDetailScreenState();
+}
+
+class _DoctorChatDetailScreenState extends State<DoctorChatDetailScreen> {
+  final _controller = TextEditingController();
+  List<Map<String, dynamic>> _messages = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final rows = await DoctorDataService.fetchChatMessages(widget.threadId);
+    if (!mounted) return;
+    setState(() {
+      _messages = rows;
+      _loading = false;
+    });
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    _controller.clear();
+    await DoctorDataService.sendDoctorMessage(threadId: widget.threadId, message: text);
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: Column(
+        children: [
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _messages.length,
+                    itemBuilder: (_, i) {
+                      final m = _messages[i];
+                      final isDoctor = (m['sender_role'] ?? '') == 'doctor';
+                      return Align(
+                        alignment: isDoctor ? Alignment.centerRight : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isDoctor ? const Color(0xFFDCFDF7) : const Color(0xFFE6E9F4),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text((m['message'] ?? '').toString()),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-              leading: CircleAvatar(
-                backgroundColor: Colors.grey.shade200,
-                child: Icon(Icons.person_rounded, color: Colors.grey),
-              ),
-              title: Text(
-                chat['name'],
-                style: TextStyle(fontSize: wp(4), fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                chat['lastMessage'],
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: wp(3.5)),
-              ),
-              trailing: Text(chat['time'], style: TextStyle(fontSize: wp(3))),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    decoration: const InputDecoration(hintText: 'Type a message'),
+                  ),
+                ),
+                IconButton(onPressed: _send, icon: const Icon(Icons.send_rounded)),
+              ],
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

@@ -19,6 +19,28 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+-- Ensure newer profile columns exist even if table was created earlier.
+alter table public.profiles add column if not exists gender text;
+alter table public.profiles add column if not exists address text;
+
+-- Doctor verification submissions (for admin approvals)
+create table if not exists public.doctor_verifications (
+  id uuid primary key default gen_random_uuid(),
+  doctor_id uuid not null unique references auth.users(id) on delete cascade,
+  email text,
+  cnic text,
+  phone text,
+  gender text,
+  medical_license_file text,
+  degree_certificate_file text,
+  cnic_document_file text,
+  specialization_certificate_file text,
+  has_specialization boolean not null default false,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Journal entries
 create table if not exists public.journal_entries (
   id uuid primary key default gen_random_uuid(),
@@ -65,17 +87,24 @@ create table if not exists public.appointments (
   id uuid primary key default gen_random_uuid(),
   patient_id uuid not null references auth.users(id) on delete cascade,
   doctor_id uuid references auth.users(id) on delete set null,
+  patient_name text,
+  patient_email text,
   doctor_name text,
   specialty text,
   appointment_date timestamptz not null,
   appointment_time text,
   type text,
+  notes text,
   status text not null default 'Upcoming' check (status in ('Upcoming', 'Completed', 'Cancelled')),
   price numeric(10,2) default 0,
   rating integer check (rating between 1 and 5),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.appointments add column if not exists patient_name text;
+alter table public.appointments add column if not exists patient_email text;
+alter table public.appointments add column if not exists notes text;
 
 -- Recommendations
 create table if not exists public.recommendations (
@@ -126,8 +155,61 @@ create table if not exists public.ai_chat_history (
   created_at timestamptz not null default now()
 );
 
+-- Doctor availability slots
+create table if not exists public.doctor_availability (
+  id uuid primary key default gen_random_uuid(),
+  doctor_id uuid not null references auth.users(id) on delete cascade,
+  day_of_week integer not null check (day_of_week between 1 and 7),
+  available_date date,
+  start_time text not null,
+  end_time text not null,
+  is_available boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.doctor_availability add column if not exists available_date date;
+
+-- Chat threads + messages (doctor/patient)
+create table if not exists public.chat_threads (
+  id uuid primary key default gen_random_uuid(),
+  patient_id uuid not null references auth.users(id) on delete cascade,
+  doctor_id uuid not null references auth.users(id) on delete cascade,
+  patient_name text,
+  doctor_name text,
+  last_message text,
+  is_online boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (patient_id, doctor_id)
+);
+alter table public.chat_threads add column if not exists patient_name text;
+alter table public.chat_threads add column if not exists doctor_name text;
+
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  thread_id uuid not null references public.chat_threads(id) on delete cascade,
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  sender_role text not null check (sender_role in ('patient', 'doctor', 'admin')),
+  message text not null,
+  created_at timestamptz not null default now()
+);
+
+-- Doctor notifications
+create table if not exists public.doctor_notifications (
+  id uuid primary key default gen_random_uuid(),
+  doctor_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  message text not null,
+  type text not null default 'system',
+  is_read boolean not null default false,
+  related_appointment_id uuid references public.appointments(id) on delete set null,
+  related_thread_id uuid references public.chat_threads(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
 -- Enable RLS
 alter table public.profiles enable row level security;
+alter table public.doctor_verifications enable row level security;
 alter table public.journal_entries enable row level security;
 alter table public.reminders enable row level security;
 alter table public.scan_history enable row level security;
@@ -136,11 +218,19 @@ alter table public.recommendations enable row level security;
 alter table public.complaints enable row level security;
 alter table public.chats enable row level security;
 alter table public.ai_chat_history enable row level security;
+alter table public.doctor_availability enable row level security;
+alter table public.chat_threads enable row level security;
+alter table public.chat_messages enable row level security;
+alter table public.doctor_notifications enable row level security;
 
 -- Drop existing policies (idempotent)
 drop policy if exists "profiles_select_own" on public.profiles;
 drop policy if exists "profiles_update_own" on public.profiles;
 drop policy if exists "profiles_insert_own" on public.profiles;
+
+drop policy if exists "doctor_verifications_select_own_or_admin" on public.doctor_verifications;
+drop policy if exists "doctor_verifications_insert_own" on public.doctor_verifications;
+drop policy if exists "doctor_verifications_update_own_or_admin" on public.doctor_verifications;
 
 drop policy if exists "journal_entries_select_own" on public.journal_entries;
 drop policy if exists "journal_entries_insert_own" on public.journal_entries;
@@ -159,6 +249,8 @@ drop policy if exists "scan_history_update_own" on public.scan_history;
 drop policy if exists "appointments_select_own" on public.appointments;
 drop policy if exists "appointments_insert_own" on public.appointments;
 drop policy if exists "appointments_update_own" on public.appointments;
+drop policy if exists "appointments_select_doctor" on public.appointments;
+drop policy if exists "appointments_update_doctor" on public.appointments;
 
 drop policy if exists "recommendations_select_for_patient" on public.recommendations;
 
@@ -172,6 +264,19 @@ drop policy if exists "chats_update_own" on public.chats;
 
 drop policy if exists "ai_chat_history_select_own" on public.ai_chat_history;
 drop policy if exists "ai_chat_history_insert_own" on public.ai_chat_history;
+drop policy if exists "doctor_availability_select_own" on public.doctor_availability;
+drop policy if exists "doctor_availability_select_for_booking" on public.doctor_availability;
+drop policy if exists "doctor_availability_insert_own" on public.doctor_availability;
+drop policy if exists "doctor_availability_update_own" on public.doctor_availability;
+drop policy if exists "doctor_availability_delete_own" on public.doctor_availability;
+drop policy if exists "chat_threads_select_member" on public.chat_threads;
+drop policy if exists "chat_threads_insert_member" on public.chat_threads;
+drop policy if exists "chat_threads_update_member" on public.chat_threads;
+drop policy if exists "chat_messages_select_member" on public.chat_messages;
+drop policy if exists "chat_messages_insert_member" on public.chat_messages;
+drop policy if exists "doctor_notifications_select_own" on public.doctor_notifications;
+drop policy if exists "doctor_notifications_insert_authenticated" on public.doctor_notifications;
+drop policy if exists "doctor_notifications_update_own" on public.doctor_notifications;
 
 -- Profiles policies
 create policy "profiles_select_own"
@@ -186,6 +291,41 @@ with check (auth.uid() = id);
 create policy "profiles_insert_own"
 on public.profiles for insert
 with check (auth.uid() = id);
+
+-- Doctor verification policies
+create policy "doctor_verifications_select_own_or_admin"
+on public.doctor_verifications for select
+using (
+  auth.uid() = doctor_id
+  or exists (
+    select 1
+    from public.profiles p
+    where p.id = auth.uid() and p.role = 'admin'
+  )
+);
+
+create policy "doctor_verifications_insert_own"
+on public.doctor_verifications for insert
+with check (auth.uid() = doctor_id);
+
+create policy "doctor_verifications_update_own_or_admin"
+on public.doctor_verifications for update
+using (
+  auth.uid() = doctor_id
+  or exists (
+    select 1
+    from public.profiles p
+    where p.id = auth.uid() and p.role = 'admin'
+  )
+)
+with check (
+  auth.uid() = doctor_id
+  or exists (
+    select 1
+    from public.profiles p
+    where p.id = auth.uid() and p.role = 'admin'
+  )
+);
 
 -- Journal policies
 create policy "journal_entries_select_own"
@@ -251,6 +391,15 @@ on public.appointments for update
 using (auth.uid() = patient_id)
 with check (auth.uid() = patient_id);
 
+create policy "appointments_select_doctor"
+on public.appointments for select
+using (auth.uid() = doctor_id);
+
+create policy "appointments_update_doctor"
+on public.appointments for update
+using (auth.uid() = doctor_id)
+with check (auth.uid() = doctor_id);
+
 -- Recommendations policy
 create policy "recommendations_select_for_patient"
 on public.recommendations for select
@@ -292,6 +441,81 @@ using (auth.uid() = patient_id);
 create policy "ai_chat_history_insert_own"
 on public.ai_chat_history for insert
 with check (auth.uid() = patient_id);
+
+-- Doctor availability policies
+create policy "doctor_availability_select_own"
+on public.doctor_availability for select
+using (auth.uid() = doctor_id);
+
+create policy "doctor_availability_select_for_booking"
+on public.doctor_availability for select
+using (
+  is_available = true
+  and auth.uid() is not null
+);
+
+create policy "doctor_availability_insert_own"
+on public.doctor_availability for insert
+with check (auth.uid() = doctor_id);
+
+create policy "doctor_availability_update_own"
+on public.doctor_availability for update
+using (auth.uid() = doctor_id)
+with check (auth.uid() = doctor_id);
+
+create policy "doctor_availability_delete_own"
+on public.doctor_availability for delete
+using (auth.uid() = doctor_id);
+
+-- Chat thread policies
+create policy "chat_threads_select_member"
+on public.chat_threads for select
+using (auth.uid() = patient_id or auth.uid() = doctor_id);
+
+create policy "chat_threads_insert_member"
+on public.chat_threads for insert
+with check (auth.uid() = patient_id or auth.uid() = doctor_id);
+
+create policy "chat_threads_update_member"
+on public.chat_threads for update
+using (auth.uid() = patient_id or auth.uid() = doctor_id)
+with check (auth.uid() = patient_id or auth.uid() = doctor_id);
+
+-- Chat message policies
+create policy "chat_messages_select_member"
+on public.chat_messages for select
+using (
+  exists (
+    select 1 from public.chat_threads t
+    where t.id = chat_messages.thread_id
+      and (t.patient_id = auth.uid() or t.doctor_id = auth.uid())
+  )
+);
+
+create policy "chat_messages_insert_member"
+on public.chat_messages for insert
+with check (
+  auth.uid() = sender_id
+  and exists (
+    select 1 from public.chat_threads t
+    where t.id = chat_messages.thread_id
+      and (t.patient_id = auth.uid() or t.doctor_id = auth.uid())
+  )
+);
+
+-- Doctor notifications policies
+create policy "doctor_notifications_select_own"
+on public.doctor_notifications for select
+using (auth.uid() = doctor_id);
+
+create policy "doctor_notifications_insert_authenticated"
+on public.doctor_notifications for insert
+with check (auth.uid() is not null);
+
+create policy "doctor_notifications_update_own"
+on public.doctor_notifications for update
+using (auth.uid() = doctor_id)
+with check (auth.uid() = doctor_id);
 
 -- Helpful starter data for recommendations
 insert into public.recommendations (patient_id, title, subtitle, icon, priority)

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../patient/edit_profile_screen.dart';
 import 'doctor_schedule_management_screen.dart';
 import 'doctor_settings_screen.dart';
+import '../../services/doctor_data_service.dart';
+import '../../services/auth_service.dart';
+import '../authentication/login_screen.dart';
 
 class DoctorProfileScreen extends StatefulWidget {
   const DoctorProfileScreen({super.key});
@@ -11,8 +14,56 @@ class DoctorProfileScreen extends StatefulWidget {
 }
 
 class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
+  Map<String, dynamic>? _profile;
+  Map<String, dynamic>? _stats;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final profile = await DoctorDataService.fetchDoctorProfile();
+      final dashboard = await DoctorDataService.fetchDashboardData();
+      if (!mounted) return;
+      setState(() {
+        _profile = profile;
+        _stats = (dashboard['stats'] as Map<String, dynamic>? ?? {});
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null) {
+      return Scaffold(
+        body: Center(child: Text(_error!, style: const TextStyle(color: Colors.red))),
+      );
+    }
+
+    final fullName = (_profile?['full_name'] ?? 'Doctor').toString();
+    final email = (_profile?['email'] ?? '').toString();
+    final specialization = (_profile?['specialization'] ?? 'Not set').toString();
+    final phone = (_profile?['phone'] ?? '').toString();
+    final address = (_profile?['address'] ?? '').toString();
+    final avgRating = ((_stats?['averageRating'] ?? 0.0) as num).toDouble();
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FB),
       body: SafeArea(
@@ -133,8 +184,8 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'Dr. Michael Chen',
+                      Text(
+                        fullName,
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w600,
@@ -151,8 +202,8 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           color: Colors.white.withOpacity(0.2),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text(
-                          'Dermatologist',
+                        child: Text(
+                          specialization,
                           style: TextStyle(
                             fontSize: 13,
                             color: Colors.white,
@@ -161,8 +212,8 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'dr.chen@diagnoskin.com',
+                      Text(
+                        email,
                         style: TextStyle(fontSize: 14, color: Colors.white70),
                       ),
                       const SizedBox(height: 20),
@@ -179,19 +230,19 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildStatItem('2', 'Patients'),
+                            _buildStatItem('${_stats?['totalAppointments'] ?? 0}', 'Appointments'),
                             Container(
                               height: 30,
                               width: 1,
                               color: Colors.white30,
                             ),
-                            _buildStatItem('4.9', 'Rating'),
+                            _buildStatItem(avgRating == 0 ? '-' : avgRating.toStringAsFixed(1), 'Rating'),
                             Container(
                               height: 30,
                               width: 1,
                               color: Colors.white30,
                             ),
-                            _buildStatItem('12', 'Years Exp'),
+                            _buildStatItem('${_stats?['upcomingAppointments'] ?? 0}', 'Upcoming'),
                           ],
                         ),
                       ),
@@ -219,91 +270,32 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                     const SizedBox(height: 12),
                     _buildInfoCard(
                       icon: Icons.school_rounded,
-                      title: 'Medical Degree',
-                      value: 'MD, Harvard Medical School',
+                      title: 'Specialization',
+                      value: specialization,
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
                       icon: Icons.workspace_premium_rounded,
-                      title: 'Specialization',
-                      value: 'Dermatology & Cosmetic Medicine',
+                      title: 'Email',
+                      value: email,
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
                       icon: Icons.badge_rounded,
-                      title: 'License Number',
-                      value: 'DRM-45892-NY',
+                      title: 'Phone',
+                      value: phone,
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
                       icon: Icons.calendar_today_rounded,
-                      title: 'Years of Experience',
-                      value: '12 Years',
+                      title: 'Role',
+                      value: (_profile?['role'] ?? 'doctor').toString(),
                     ),
                     const SizedBox(height: 8),
                     _buildInfoCard(
                       icon: Icons.location_on_rounded,
-                      title: 'Practice Location',
-                      value: 'New York Dermatology Center',
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Expertise Areas
-                    const Text(
-                      'Areas of Expertise',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF2C3E50),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _buildExpertiseChip('Acne Treatment'),
-                        _buildExpertiseChip('Skin Cancer'),
-                        _buildExpertiseChip('Eczema & Psoriasis'),
-                        _buildExpertiseChip('Cosmetic Dermatology'),
-                        _buildExpertiseChip('Laser Therapy'),
-                        _buildExpertiseChip('Anti-Aging'),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Availability Settings
-                    const Text(
-                      'Availability Settings',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF2C3E50),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _buildPreferenceCard(
-                      icon: Icons.schedule_rounded,
-                      title: 'Available for Consultations',
-                      subtitle: 'Accept new patient appointments',
-                      value: true,
-                      onChanged: (value) {},
-                    ),
-                    const SizedBox(height: 8),
-                    _buildPreferenceCard(
-                      icon: Icons.video_call_rounded,
-                      title: 'Video Consultations',
-                      subtitle: 'Enable telemedicine appointments',
-                      value: true,
-                      onChanged: (value) {},
-                    ),
-                    const SizedBox(height: 8),
-                    _buildPreferenceCard(
-                      icon: Icons.chat_bubble_rounded,
-                      title: 'Chat Support',
-                      subtitle: 'Accept patient messages',
-                      value: true,
-                      onChanged: (value) {},
+                      title: 'Address',
+                      value: address.isEmpty ? 'Not set' : address,
                     ),
                     const SizedBox(height: 24),
 
@@ -374,7 +366,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                             builder: (context) =>
                                 const EditProfileScreen(isDoctor: true),
                           ),
-                        );
+                        ).then((_) => _load());
                       },
                     ),
                     const SizedBox(height: 8),
@@ -412,7 +404,15 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () {},
+                        onPressed: () async {
+                          await AuthService.signOut();
+                          if (!mounted) return;
+                          Navigator.pushAndRemoveUntil(
+                            context,
+                            MaterialPageRoute(builder: (_) => const LoginScreen()),
+                            (route) => false,
+                          );
+                        },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFFEF4444),
@@ -520,86 +520,6 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildExpertiseChip(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE6E9F4),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFD6DBF0)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 13,
-          color: Color(0xFF4A5568),
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPreferenceCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFDCFDF7),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, size: 20, color: const Color(0xFF059669)),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF2C3E50),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF718096),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Switch(
-              value: value,
-              onChanged: onChanged,
-              activeColor: const Color(0xFF059669),
             ),
           ],
         ),
