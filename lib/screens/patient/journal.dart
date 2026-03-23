@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'add_journal_entry_screen.dart';
 import '../../services/patient_data_service.dart';
 import 'dashboard_screen.dart';
@@ -67,9 +66,13 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   Future<void> _upsertEntry(Map<String, dynamic> entry) async {
+    final uid = PatientDataService.currentUserId;
+    if (uid == null) {
+      throw Exception('No authenticated user session found.');
+    }
     await PatientDataService.upsertJournalEntry({
       'id': entry['id'],
-      'patient_id': Supabase.instance.client.auth.currentUser!.id,
+      'patient_id': uid,
       'title': entry['title'],
       'subtitle': entry['subtitle'],
       'description': entry['description'],
@@ -149,8 +152,10 @@ class _JournalPageState extends State<JournalPage> {
                       ),
                     );
                 if (result != null) {
+                  bool saveOk = false;
                   try {
                     await _upsertEntry(result);
+                    saveOk = true;
                   } catch (e) {
                     if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -162,9 +167,15 @@ class _JournalPageState extends State<JournalPage> {
                       ),
                     );
                   }
-                  setState(() {
-                    _journalEntries.insert(0, result);
-                  });
+                  if (saveOk) {
+                    await _loadJournalEntries();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Journal entry saved'),
+                        backgroundColor: Color(0xFF059669),
+                      ),
+                    );
+                  }
                 }
               },
               icon: const Icon(Icons.add, size: 18),
@@ -268,9 +279,11 @@ class _JournalPageState extends State<JournalPage> {
                             ),
                           );
                       if (result != null) {
+                        bool saveOk = false;
                         result['id'] = entry['id'];
                         try {
                           await _upsertEntry(result);
+                          saveOk = true;
                         } catch (e) {
                           if (!mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -280,9 +293,15 @@ class _JournalPageState extends State<JournalPage> {
                             ),
                           );
                         }
-                        setState(() {
-                          _journalEntries[index] = result;
-                        });
+                        if (saveOk) {
+                          await _loadJournalEntries();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Journal entry updated'),
+                              backgroundColor: Color(0xFF059669),
+                            ),
+                          );
+                        }
                       }
                     },
                   );

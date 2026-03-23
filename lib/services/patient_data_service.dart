@@ -6,6 +6,7 @@ class PatientDataService {
   static final SupabaseClient _client = Supabase.instance.client;
 
   static String get _uid => _client.auth.currentUser!.id;
+  static String? get currentUserId => _client.auth.currentUser?.id;
   static const String _missingTableCode = 'PGRST205';
 
   static bool _isMissingTableError(Object error) {
@@ -80,11 +81,19 @@ class PatientDataService {
   static Future<void> upsertJournalEntry(Map<String, dynamic> payload) async {
     try {
       final sanitized = Map<String, dynamic>.from(payload);
-      final id = sanitized['id'];
-      if (id == null || (id is String && id.trim().isEmpty)) {
+      final dynamic id = sanitized['id'];
+      final hasValidId =
+          id != null && (!(id is String) || id.trim().isNotEmpty);
+      if (!hasValidId) {
         sanitized.remove('id');
+        await _client.from('journal_entries').insert(sanitized);
+      } else {
+        await _client
+            .from('journal_entries')
+            .update(sanitized..remove('id'))
+            .eq('id', id)
+            .eq('patient_id', sanitized['patient_id']);
       }
-      await _client.from('journal_entries').upsert(sanitized);
     } catch (e) {
       if (_isMissingTableError(e)) throw _setupRequired('journal_entries');
       rethrow;
