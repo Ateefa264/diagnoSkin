@@ -1,8 +1,49 @@
 import 'package:flutter/material.dart';
+import '../../services/admin_users_service.dart';
 import '../../utils/responsive.dart';
 
-class AdminManageUsersScreen extends StatelessWidget {
+class AdminManageUsersScreen extends StatefulWidget {
   const AdminManageUsersScreen({super.key});
+
+  @override
+  State<AdminManageUsersScreen> createState() => _AdminManageUsersScreenState();
+}
+
+class _AdminManageUsersScreenState extends State<AdminManageUsersScreen> {
+  List<Map<String, dynamic>> _users = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final list = await AdminUsersService.fetchManagedUsers();
+      if (!mounted) return;
+      setState(() {
+        _users = list;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  bool _isBlocked(Map<String, dynamic> user) {
+    return user['is_blocked'] == true;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -10,28 +51,6 @@ class AdminManageUsersScreen extends StatelessWidget {
     double rw(double value) => responsive.fromWidth(value);
     double rh(double value) => responsive.fromHeight(value);
     double rs(double value) => responsive.fromShortest(value);
-
-    // Mock data - replace with actual data from backend
-    final List<Map<String, dynamic>> users = [
-      {
-        'id': 'user_1',
-        'name': 'John Doe',
-        'email': 'john.doe@example.com',
-        'isBlocked': false,
-      },
-      {
-        'id': 'user_2',
-        'name': 'Jane Smith',
-        'email': 'jane.smith@example.com',
-        'isBlocked': false,
-      },
-      {
-        'id': 'user_3',
-        'name': 'Mike Wilson',
-        'email': 'mike.wilson@example.com',
-        'isBlocked': true,
-      },
-    ];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FB),
@@ -43,8 +62,41 @@ class AdminManageUsersScreen extends StatelessWidget {
         backgroundColor: Colors.white,
         elevation: 1,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loading ? null : _load,
+            tooltip: 'Refresh',
+          ),
+        ],
       ),
-      body: users.isEmpty
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: EdgeInsets.all(rw(24)),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: rs(48),
+                      color: const Color(0xFFEF4444),
+                    ),
+                    SizedBox(height: rh(12)),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: rs(12)),
+                    ),
+                    SizedBox(height: rh(16)),
+                    FilledButton(onPressed: _load, child: const Text('Retry')),
+                  ],
+                ),
+              ),
+            )
+          : _users.isEmpty
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -65,13 +117,21 @@ class AdminManageUsersScreen extends StatelessWidget {
                 ],
               ),
             )
-          : ListView.builder(
-              padding: EdgeInsets.all(rw(16)),
-              itemCount: users.length,
-              itemBuilder: (context, index) {
-                final user = users[index];
-                return _buildUserCard(context, responsive, user: user);
-              },
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(rw(16)),
+                itemCount: _users.length,
+                itemBuilder: (context, index) {
+                  final user = _users[index];
+                  return _buildUserCard(
+                    context,
+                    responsive,
+                    user: user,
+                  );
+                },
+              ),
             ),
     );
   }
@@ -85,7 +145,13 @@ class AdminManageUsersScreen extends StatelessWidget {
     double rh(double value) => responsive.fromHeight(value);
     double rs(double value) => responsive.fromShortest(value);
 
-    final isBlocked = user['isBlocked'] == true;
+    final name = user['full_name']?.toString().trim().isNotEmpty == true
+        ? user['full_name'] as String
+        : 'Unknown';
+    final email = user['email']?.toString() ?? '—';
+    final role = user['role']?.toString() ?? '';
+    final userId = user['id']?.toString();
+    final isBlocked = _isBlocked(user);
 
     return Card(
       margin: EdgeInsets.only(bottom: rh(12)),
@@ -124,12 +190,14 @@ class AdminManageUsersScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        user['name'],
-                        style: TextStyle(
-                          fontSize: rs(16),
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF2C3E50),
+                      Flexible(
+                        child: Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: rs(16),
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF2C3E50),
+                          ),
                         ),
                       ),
                       if (isBlocked) ...[
@@ -157,21 +225,38 @@ class AdminManageUsersScreen extends StatelessWidget {
                   ),
                   SizedBox(height: rh(4)),
                   Text(
-                    user['email'],
+                    email,
                     style: TextStyle(
                       fontSize: rs(13),
                       color: const Color(0xFF718096),
                     ),
                   ),
+                  if (role.isNotEmpty) ...[
+                    SizedBox(height: rh(4)),
+                    Text(
+                      '${role[0].toUpperCase()}${role.substring(1)}',
+                      style: TextStyle(
+                        fontSize: rs(11),
+                        color: const Color(0xFF94A3B8),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
             Switch(
               value: !isBlocked,
-              onChanged: (value) {
-                _handleToggleBlock(context, user['id'], !value);
-              },
-              activeColor: const Color(0xFF059669),
+              onChanged: userId == null
+                  ? null
+                  : (value) {
+                      _handleToggleBlock(
+                        context,
+                        userId: userId,
+                        block: !value,
+                      );
+                    },
+              activeThumbColor: const Color(0xFF059669),
             ),
           ],
         ),
@@ -179,37 +264,27 @@ class AdminManageUsersScreen extends StatelessWidget {
     );
   }
 
-  void _handleToggleBlock(BuildContext context, String userId, bool block) {
-    showDialog(
+  Future<void> _handleToggleBlock(
+    BuildContext context, {
+    required String userId,
+    required bool block,
+  }) async {
+    final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(block ? 'Block User' : 'Unblock User'),
+        title: Text(block ? 'Block user' : 'Unblock user'),
         content: Text(
           block
-              ? 'Are you sure you want to block this user?'
-              : 'Are you sure you want to unblock this user?',
+              ? 'This user will be marked as blocked. You can unblock them later.'
+              : 'Allow this user to use the app again?',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    block
-                        ? 'User blocked successfully'
-                        : 'User unblocked successfully',
-                  ),
-                  backgroundColor: block
-                      ? const Color(0xFFEF4444)
-                      : const Color(0xFF059669),
-                ),
-              );
-            },
+            onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: block
                   ? const Color(0xFFEF4444)
@@ -220,5 +295,28 @@ class AdminManageUsersScreen extends StatelessWidget {
         ],
       ),
     );
+    if (ok != true || !mounted) return;
+
+    try {
+      await AdminUsersService.setUserBlocked(userId: userId, blocked: block);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(block ? 'User blocked' : 'User unblocked'),
+          backgroundColor: block
+              ? const Color(0xFFEF4444)
+              : const Color(0xFF059669),
+        ),
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed: $e'),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    }
   }
 }

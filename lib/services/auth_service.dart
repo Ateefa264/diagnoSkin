@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
+import 'dart:typed_data';
 
 class AuthService {
   AuthService._();
@@ -95,16 +96,38 @@ class AuthService {
   /// Best-effort profile sync for current auth user.
   /// Keeps DB role/email/phone aligned with auth metadata.
   static Future<void> ensureProfileForUser(User user) async {
-    final roleFromMeta = roleFromUser(user) ?? SupabaseConfig.rolePatient;
+    final roleFromMeta = roleFromUser(user);
     final fullName = user.userMetadata?[SupabaseConfig.metaFullName];
     final phone = user.userMetadata?[SupabaseConfig.metaPhone];
     final resolvedName = fullName is String && fullName.trim().isNotEmpty
         ? fullName.trim()
         : _nameFromEmail(user.email);
 
+    // Important: do not blindly default role to "patient" on login.
+    // If metadata has no role (common for manually edited admin rows),
+    // preserve the existing DB role.
+    String? existingRole;
+    try {
+      final existing = await _client
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+      final dbRole = existing?['role'];
+      if (dbRole is String && dbRole.isNotEmpty) {
+        existingRole = dbRole;
+      }
+    } catch (e) {
+      if (!_isMissingTableError(e)) rethrow;
+    }
+    final resolvedRole = existingRole ??
+        ((roleFromMeta != null && roleFromMeta.isNotEmpty)
+            ? roleFromMeta
+            : SupabaseConfig.rolePatient);
+
     final payload = <String, dynamic>{
       'id': user.id,
-      'role': roleFromMeta,
+      'role': resolvedRole,
       'email': user.email,
       'full_name': resolvedName,
       'phone': phone is String ? phone : null,
@@ -163,6 +186,60 @@ class AuthService {
       if (_isMissingTableError(e)) return;
       rethrow;
     }
+  }
+
+  static const String _doctorDocsBucket = 'doctor-documents';
+
+  /// Uploads one doctor document and returns its storage path.
+  static Future<String> uploadDoctorDocument({
+    required String doctorId,
+    required String docType,
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
+    final ext = fileName.contains('.') ? '.${fileName.split('.').last}' : '';
+    final safeType = docType.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final path =
+        '$doctorId/$safeType-${DateTime.now().millisecondsSinceEpoch}$ext';
+    await _client.storage
+        .from(_doctorDocsBucket)
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(upsert: true),
+        );
+    return path;
+  }
+
+  /// Upserts doctor verification using explicit values (instead of metadata).
+  static Future<void> upsertDoctorVerificationRecord({
+    required String doctorId,
+    required String? email,
+    required String cnic,
+    required String phone,
+    required String gender,
+    required String medicalLicenseFile,
+    required String degreeCertificateFile,
+    required String cnicDocumentFile,
+    required bool hasSpecialization,
+    String? specializationCertificateFile,
+    String status = 'pending',
+  }) async {
+    final payload = <String, dynamic>{
+      'doctor_id': doctorId,
+      'email': email,
+      'cnic': cnic,
+      'phone': phone,
+      'gender': gender,
+      'medical_license_file': medicalLicenseFile,
+      'degree_certificate_file': degreeCertificateFile,
+      'cnic_document_file': cnicDocumentFile,
+      'specialization_certificate_file': specializationCertificateFile,
+      'has_specialization': hasSpecialization,
+      'status': status,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+    await _client.from('doctor_verifications').upsert(payload, onConflict: 'doctor_id');
   }
 
   /// Patient signup (user flow).

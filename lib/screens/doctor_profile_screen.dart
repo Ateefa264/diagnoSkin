@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'Doctor/doctor_help_support_screen.dart';
 import 'edit_profile_screen.dart';
 import 'doctor_schedule_management_screen.dart';
 import 'doctor_settings_screen.dart';
@@ -402,6 +403,20 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (context) => const DoctorSettingsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _buildActionButton(
+                      icon: Icons.help_outline_rounded,
+                      title: 'Help & Support',
+                      color: const Color(0xFFD97706),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const DoctorHelpSupportScreen(),
                           ),
                         );
                       },

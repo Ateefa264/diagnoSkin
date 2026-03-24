@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../patient/edit_profile_screen.dart';
+import 'doctor_help_support_screen.dart';
 import 'doctor_schedule_management_screen.dart';
 import 'doctor_settings_screen.dart';
 import '../../services/doctor_data_service.dart';
@@ -18,6 +19,18 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   Map<String, dynamic>? _stats;
   bool _loading = true;
   String? _error;
+  bool _logoutLoading = false;
+
+  bool _profileHasPhoto() {
+    final u = _profile?['avatar_url']?.toString().trim();
+    return u != null && u.isNotEmpty;
+  }
+
+  ImageProvider? _profileAvatarImage() {
+    final u = _profile?['avatar_url']?.toString().trim();
+    if (u == null || u.isEmpty) return null;
+    return NetworkImage(u);
+  }
 
   @override
   void initState() {
@@ -88,6 +101,16 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
                     children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: Colors.white,
+                          ),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ),
                       // Logo
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -151,14 +174,17 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                 ),
                               ],
                             ),
-                            child: const CircleAvatar(
+                            child: CircleAvatar(
                               radius: 50,
-                              backgroundColor: Color(0xFFDCFDF7),
-                              child: Icon(
-                                Icons.person_rounded,
-                                size: 50,
-                                color: Color(0xFF059669),
-                              ),
+                              backgroundColor: const Color(0xFFDCFDF7),
+                              backgroundImage: _profileAvatarImage(),
+                              child: _profileHasPhoto()
+                                  ? null
+                                  : const Icon(
+                                      Icons.person_rounded,
+                                      size: 50,
+                                      color: Color(0xFF059669),
+                                    ),
                             ),
                           ),
                           Positioned(
@@ -299,74 +325,21 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Quick Stats
-                    const Text(
-                      'This Week',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF2C3E50),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildStatCard(
-                            icon: Icons.people_rounded,
-                            value: '2',
-                            label: 'Appointments',
-                            color: const Color(0xFF7C3AED),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildStatCard(
-                            icon: Icons.chat_rounded,
-                            value: '3',
-                            label: 'Consultations',
-                            color: const Color(0xFF3B82F6),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildStatCard(
-                            icon: Icons.star_rounded,
-                            value: '4.9',
-                            label: 'Avg Rating',
-                            color: const Color(0xFFD97706),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildStatCard(
-                            icon: Icons.schedule_rounded,
-                            value: '28h',
-                            label: 'Active Hours',
-                            color: const Color(0xFF059669),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-
                     // Action Buttons
                     _buildActionButton(
                       icon: Icons.edit_rounded,
                       title: 'Edit Profile',
                       color: const Color(0xFF059669),
                       onTap: () {
-                        Navigator.push(
+                        Navigator.push<bool>(
                           context,
                           MaterialPageRoute(
                             builder: (context) =>
                                 const EditProfileScreen(isDoctor: true),
                           ),
-                        ).then((_) => _load());
+                        ).then((didUpdate) {
+                          if (didUpdate == true) _load();
+                        });
                       },
                     ),
                     const SizedBox(height: 8),
@@ -398,21 +371,56 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         );
                       },
                     ),
+                    const SizedBox(height: 8),
+                    _buildActionButton(
+                      icon: Icons.help_outline_rounded,
+                      title: 'Help & Support',
+                      color: const Color(0xFFD97706),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const DoctorHelpSupportScreen(),
+                          ),
+                        );
+                      },
+                    ),
                     const SizedBox(height: 24),
 
                     // Logout Button
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () async {
-                          await AuthService.signOut();
-                          if (!mounted) return;
-                          Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(builder: (_) => const LoginScreen()),
-                            (route) => false,
-                          );
-                        },
+                        onPressed: _logoutLoading
+                            ? null
+                            : () async {
+                                setState(() => _logoutLoading = true);
+                                try {
+                                  await AuthService.signOut();
+                                  if (!mounted) return;
+                                  Navigator.pushAndRemoveUntil(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const LoginScreen(),
+                                    ),
+                                    (route) => false,
+                                  );
+                                } catch (e) {
+                                  if (!mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        'Logout failed: ${e.toString()}',
+                                      ),
+                                      backgroundColor: const Color(0xFFEF4444),
+                                    ),
+                                  );
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _logoutLoading = false);
+                                  }
+                                }
+                              },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFFEF4444),
@@ -426,20 +434,26 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           ),
                           elevation: 0,
                         ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.logout_rounded),
-                            SizedBox(width: 8),
-                            Text(
-                              'Logout',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
+                        child: _logoutLoading
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.logout_rounded),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Logout',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -520,52 +534,6 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatCard({
-    required IconData icon,
-    required String value,
-    required String label,
-    required Color color,
-  }) {
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 24, color: color),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF718096)),
-              textAlign: TextAlign.center,
             ),
           ],
         ),

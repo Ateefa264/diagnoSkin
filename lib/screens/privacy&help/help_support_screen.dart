@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../patient/complaint_submission_screen.dart';
+import '../patient/patient_my_complaints_screen.dart';
 
 class HelpSupportPage extends StatelessWidget {
   const HelpSupportPage({super.key});
@@ -93,6 +95,14 @@ class HelpSupportPage extends StatelessWidget {
           const SizedBox(height: 20),
           ElevatedButton.icon(
             onPressed: () {
+              if (Supabase.instance.client.auth.currentUser == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Log in to file a complaint.'),
+                  ),
+                );
+                return;
+              }
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -105,6 +115,27 @@ class HelpSupportPage extends StatelessWidget {
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFDC2626),
             ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () {
+              if (Supabase.instance.client.auth.currentUser == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Log in to see your complaints.'),
+                  ),
+                );
+                return;
+              }
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PatientMyComplaintsScreen(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.list_alt_rounded),
+            label: const Text('My complaints'),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(

@@ -27,4 +27,5 @@ abstract final class SupabaseConfig {
 
   static const String rolePatient = 'patient';
   static const String roleDoctor = 'doctor';
+  static const String roleAdmin = 'admin';
 }

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import '../patient/book_appointment_screen.dart';
+import '../patient/doctor_public_profile_screen.dart';
 import '../patient/my_appointments_screen.dart';
 import '../patient/dashboard_screen.dart';
 import '../patient/ai_scan_screen.dart';
 import '../patient/journal.dart';
-import '../patient/book_appointment_screen.dart';
 import '../patient/chat_list_screen.dart';
-import 'doctor_reccomentations_screen.dart';
 import '../../services/patient_data_service.dart';
 
 class DoctorRecommendationPage extends StatefulWidget {
@@ -21,11 +20,30 @@ class _DoctorRecommendationPageState extends State<DoctorRecommendationPage> {
   int _selectedIndex = 2;
   List<Map<String, dynamic>> doctors = [];
   bool _loading = true;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _loadDoctors();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get _visibleDoctors {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return doctors;
+    return doctors.where((d) {
+      final name = (d['full_name'] ?? '').toString().toLowerCase();
+      final spec = (d['specialization'] ?? '').toString().toLowerCase();
+      final email = (d['email'] ?? '').toString().toLowerCase();
+      return name.contains(q) || spec.contains(q) || email.contains(q);
+    }).toList();
   }
 
   Future<void> _loadDoctors() async {
@@ -35,10 +53,6 @@ class _DoctorRecommendationPageState extends State<DoctorRecommendationPage> {
       doctors = rows;
       _loading = false;
     });
-  }
-
-  void _onItemTapped(int index) {
-    setState(() => _selectedIndex = index);
   }
 
   @override
@@ -113,25 +127,55 @@ class _DoctorRecommendationPageState extends State<DoctorRecommendationPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
 
-            Wrap(spacing: 10, children: [_filterChip(true, "Dermatology")]),
+            TextField(
+              controller: _searchController,
+              onChanged: (v) => setState(() => _searchQuery = v),
+              decoration: InputDecoration(
+                hintText: 'Search doctors by name or specialization',
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF4A56E2), width: 2),
+                ),
+              ),
+            ),
 
             const SizedBox(height: 16),
 
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
-                  : ListView.builder(
-                      itemCount: doctors.length,
-                      itemBuilder: (context, index) {
-                        final doc = doctors[index];
-                        return DoctorCard(
-                          name: (doc["full_name"] ?? 'Doctor').toString(),
-                          specialty: (doc["specialization"] ?? 'Specialist').toString(),
-                        );
-                      },
-                    ),
+                  : _visibleDoctors.isEmpty
+                      ? Center(
+                          child: Text(
+                            doctors.isEmpty
+                                ? 'No doctors available yet.'
+                                : 'No doctors match your search.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Color(0xFF718096),
+                              fontSize: 15,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: _visibleDoctors.length,
+                          itemBuilder: (context, index) {
+                            return DoctorCard(doctor: _visibleDoctors[index]);
+                          },
+                        ),
             ),
           ],
         ),
@@ -242,36 +286,23 @@ class _DoctorRecommendationPageState extends State<DoctorRecommendationPage> {
     );
   }
 
-  Widget _filterChip(bool active, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: active ? const Color(0xFF4A56E2) : const Color(0xFFE9EDF4),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: active ? Colors.white : Colors.black87,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
 }
 
 class DoctorCard extends StatelessWidget {
-  final String name;
-  final String specialty;
+  final Map<String, dynamic> doctor;
 
   const DoctorCard({
     super.key,
-    required this.name,
-    required this.specialty,
+    required this.doctor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final name = (doctor['full_name'] ?? 'Doctor').toString();
+    final specialty = (doctor['specialization'] ?? 'Specialist').toString();
+    final id = doctor['id']?.toString() ?? '';
+    final avatar = doctor['avatar_url']?.toString().trim();
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(14),
@@ -290,10 +321,15 @@ class DoctorCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 28,
-                backgroundColor: Color(0xFFE6E9F4),
-                child: Icon(Icons.person_rounded, color: Color(0xFF4A5568)),
+                backgroundColor: const Color(0xFFE6E9F4),
+                backgroundImage: avatar != null && avatar.isNotEmpty
+                    ? NetworkImage(avatar)
+                    : null,
+                child: avatar == null || avatar.isEmpty
+                    ? const Icon(Icons.person_rounded, color: Color(0xFF4A5568))
+                    : null,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -307,7 +343,10 @@ class DoctorCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Text(specialty, style: const TextStyle(color: Colors.grey)),
+                    Text(
+                      specialty,
+                      style: const TextStyle(color: Colors.grey),
+                    ),
                   ],
                 ),
               ),
@@ -316,29 +355,64 @@ class DoctorCard extends StatelessWidget {
 
           const SizedBox(height: 16),
 
-          // ONLY BOOK BUTTON (NO CALL, NO AVAILABILITY)
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const BookAppointmentPage(),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: id.isEmpty
+                      ? null
+                      : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => DoctorPublicProfileScreen(
+                                doctorId: id,
+                              ),
+                            ),
+                          );
+                        },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF4A56E2),
+                    side: const BorderSide(color: Color(0xFF4A56E2)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4A56E2),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  child: const Text(
+                    'View profile',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 12),
               ),
-              child: const Text(
-                "Book",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: id.isEmpty
+                      ? null
+                      : () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => BookAppointmentPage(
+                                initialDoctorId: id,
+                              ),
+                            ),
+                          );
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF4A56E2),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  child: const Text(
+                    'Book',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

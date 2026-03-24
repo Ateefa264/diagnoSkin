@@ -3,6 +3,7 @@ import '../../config/supabase_config.dart';
 import '../../services/auth_service.dart';
 import '../patient/home_screen.dart';
 import '../Doctor/doctor_home_screen.dart';
+import '../admin/admin_dashboard_screen.dart';
 import 'user_type_selection_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -54,6 +55,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final role =
           await AuthService.resolveRole(user) ?? SupabaseConfig.rolePatient;
+
+      if (!mounted) return;
+      if (role == SupabaseConfig.roleAdmin) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const AdminDashboardScreen()),
+          (route) => false,
+        );
+        return;
+      }
 
       if (_isDoctor && role != SupabaseConfig.roleDoctor) {
         await AuthService.signOut();

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../services/patient_data_service.dart';
-import 'patient_profile_screen.dart';
 import 'aichat.dart';
 import 'reminder.dart';
 import 'history.dart';
@@ -183,23 +182,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const RecommendationsPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildQuickActionCard(
-            context,
-            icon: Icons.person_rounded,
-            title: 'View Profile',
-            description: 'Manage your account settings',
-            color: const Color(0xFFE0E7FF),
-            iconColor: const Color(0xFF4F46E5),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PatientProfileScreen(),
                 ),
               );
             },

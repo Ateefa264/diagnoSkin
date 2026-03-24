@@ -1,9 +1,46 @@
 import 'package:flutter/material.dart';
+import '../../services/admin_complaints_service.dart';
 import '../../utils/responsive.dart';
 import 'admin_complaint_detail_screen.dart';
 
-class AdminComplaintsScreen extends StatelessWidget {
+class AdminComplaintsScreen extends StatefulWidget {
   const AdminComplaintsScreen({super.key});
+
+  @override
+  State<AdminComplaintsScreen> createState() => _AdminComplaintsScreenState();
+}
+
+class _AdminComplaintsScreenState extends State<AdminComplaintsScreen> {
+  List<Map<String, dynamic>> _complaints = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final list = await AdminComplaintsService.fetchComplaints();
+      if (!mounted) return;
+      setState(() {
+        _complaints = list;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -11,34 +48,6 @@ class AdminComplaintsScreen extends StatelessWidget {
     double rw(double value) => responsive.fromWidth(value);
     double rh(double value) => responsive.fromHeight(value);
     double rs(double value) => responsive.fromShortest(value);
-
-    // Mock data - replace with actual data from backend
-    final List<Map<String, dynamic>> complaints = [
-      {
-        'id': '1',
-        'userName': 'John Doe',
-        'doctorName': 'Dr. Sarah Johnson',
-        'summary': 'Wrong diagnosis provided',
-        'status': 'Pending',
-        'date': '2024-01-15',
-      },
-      {
-        'id': '2',
-        'userName': 'Jane Smith',
-        'doctorName': null,
-        'summary': 'App issue - unable to upload photos',
-        'status': 'Pending',
-        'date': '2024-01-14',
-      },
-      {
-        'id': '3',
-        'userName': 'Mike Wilson',
-        'doctorName': 'Dr. Michael Chen',
-        'summary': 'Payment issue - charged twice',
-        'status': 'Resolved',
-        'date': '2024-01-13',
-      },
-    ];
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FB),
@@ -50,8 +59,57 @@ class AdminComplaintsScreen extends StatelessWidget {
         backgroundColor: Colors.white,
         elevation: 1,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loading ? null : _load,
+            tooltip: 'Refresh',
+          ),
+        ],
       ),
-      body: complaints.isEmpty
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: EdgeInsets.all(rw(24)),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: rs(48),
+                      color: const Color(0xFFEF4444),
+                    ),
+                    SizedBox(height: rh(16)),
+                    Text(
+                      'Could not load complaints',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: rs(16),
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF2C3E50),
+                      ),
+                    ),
+                    SizedBox(height: rh(8)),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: rs(12),
+                        color: const Color(0xFF718096),
+                      ),
+                    ),
+                    SizedBox(height: rh(20)),
+                    FilledButton(
+                      onPressed: _load,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : _complaints.isEmpty
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -72,27 +130,34 @@ class AdminComplaintsScreen extends StatelessWidget {
                 ],
               ),
             )
-          : ListView.builder(
-              padding: EdgeInsets.all(rw(16)),
-              itemCount: complaints.length,
-              itemBuilder: (context, index) {
-                final complaint = complaints[index];
-                return _buildComplaintCard(
-                  context,
-                  responsive,
-                  complaint: complaint,
-                  onViewDetails: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => AdminComplaintDetailScreen(
-                          complaintId: complaint['id'],
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(rw(16)),
+                itemCount: _complaints.length,
+                itemBuilder: (context, index) {
+                  final complaint = _complaints[index];
+                  return _buildComplaintCard(
+                    context,
+                    responsive,
+                    complaint: complaint,
+                    onViewDetails: () async {
+                      final id = complaint['id']?.toString();
+                      if (id == null || id.isEmpty) return;
+                      final changed = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => AdminComplaintDetailScreen(
+                            complaintId: id,
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                );
-              },
+                      );
+                      if (changed == true && mounted) _load();
+                    },
+                  );
+                },
+              ),
             ),
     );
   }
@@ -145,7 +210,7 @@ class AdminComplaintsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        complaint['userName'],
+                        complaint['userName']?.toString() ?? 'Unknown',
                         style: TextStyle(
                           fontSize: rs(16),
                           fontWeight: FontWeight.w600,
@@ -175,7 +240,7 @@ class AdminComplaintsScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(rs(12)),
                   ),
                   child: Text(
-                    complaint['status'],
+                    complaint['status']?.toString() ?? '',
                     style: TextStyle(
                       fontSize: rs(12),
                       color: statusColor,
@@ -186,10 +251,10 @@ class AdminComplaintsScreen extends StatelessWidget {
               ],
             ),
             SizedBox(height: rh(12)),
-            Divider(height: 1, color: const Color(0xFFE2E8F0)),
+            const Divider(height: 1, color: Color(0xFFE2E8F0)),
             SizedBox(height: rh(12)),
             Text(
-              complaint['summary'],
+              complaint['summary']?.toString() ?? '',
               style: TextStyle(
                 fontSize: rs(14),
                 color: const Color(0xFF4A5568),
@@ -205,7 +270,7 @@ class AdminComplaintsScreen extends StatelessWidget {
                 ),
                 SizedBox(width: rw(6)),
                 Text(
-                  complaint['date'],
+                  complaint['date']?.toString() ?? '',
                   style: TextStyle(
                     fontSize: rs(12),
                     color: const Color(0xFF718096),

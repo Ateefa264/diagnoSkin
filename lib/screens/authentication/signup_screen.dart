@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../services/auth_service.dart';
+import '../../utils/phone_validation.dart';
 import 'login_screen.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -174,17 +176,15 @@ class _SignupScreenState extends State<SignupScreen> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _phoneController,
-                  keyboardType: TextInputType.phone,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
                   decoration: const InputDecoration(
-                    hintText: 'Enter your phone number',
+                    hintText: 'Enter your phone number (digits only)',
                     prefixIcon: Icon(Icons.phone_rounded),
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter your phone number';
-                    }
-                    return null;
-                  },
+                  validator: validatePhoneDigitsOnly,
                 ),
                 const SizedBox(height: 20),
                 // Password

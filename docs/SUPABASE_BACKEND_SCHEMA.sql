@@ -22,6 +22,8 @@ create table if not exists public.profiles (
 -- Ensure newer profile columns exist even if table was created earlier.
 alter table public.profiles add column if not exists gender text;
 alter table public.profiles add column if not exists address text;
+alter table public.profiles add column if not exists avatar_url text;
+alter table public.profiles add column if not exists years_of_practice integer;
 
 -- Doctor verification submissions (for admin approvals)
 create table if not exists public.doctor_verifications (
@@ -105,6 +107,7 @@ create table if not exists public.appointments (
 alter table public.appointments add column if not exists patient_name text;
 alter table public.appointments add column if not exists patient_email text;
 alter table public.appointments add column if not exists notes text;
+alter table public.appointments add column if not exists rating_comment text;
 
 -- Recommendations
 create table if not exists public.recommendations (
@@ -128,6 +131,42 @@ create table if not exists public.complaints (
   status text not null default 'Pending' check (status in ('Pending', 'Resolved')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+alter table public.complaints
+  add column if not exists complainant_id uuid references auth.users(id) on delete cascade;
+
+-- Backfill: filer was always the patient on legacy rows
+update public.complaints set complainant_id = patient_id where complainant_id is null;
+
+create or replace function public.complaints_set_complainant_if_null()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.complainant_id is null then
+    new.complainant_id := new.patient_id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists complaints_complainant_default on public.complaints;
+create trigger complaints_complainant_default
+before insert on public.complaints
+for each row execute procedure public.complaints_set_complainant_if_null();
+
+-- Threaded replies on complaints (patient, named doctor, admin via RLS)
+create table if not exists public.complaint_comments (
+  id uuid primary key default gen_random_uuid(),
+  complaint_id uuid not null references public.complaints(id) on delete cascade,
+  author_id uuid not null references auth.users(id) on delete cascade,
+  body text not null,
+  author_display_name text,
+  author_role text,
+  created_at timestamptz not null default now(),
+  constraint complaint_comments_body_nonempty check (char_length(trim(body)) > 0)
 );
 
 -- Patient chats list
@@ -216,6 +255,7 @@ alter table public.scan_history enable row level security;
 alter table public.appointments enable row level security;
 alter table public.recommendations enable row level security;
 alter table public.complaints enable row level security;
+alter table public.complaint_comments enable row level security;
 alter table public.chats enable row level security;
 alter table public.ai_chat_history enable row level security;
 alter table public.doctor_availability enable row level security;
@@ -225,6 +265,8 @@ alter table public.doctor_notifications enable row level security;
 
 -- Drop existing policies (idempotent)
 drop policy if exists "profiles_select_own" on public.profiles;
+drop policy if exists "profiles_select_complaint_counterparty" on public.profiles;
+drop policy if exists "profiles_select_doctor_directory" on public.profiles;
 drop policy if exists "profiles_update_own" on public.profiles;
 drop policy if exists "profiles_insert_own" on public.profiles;
 
@@ -257,6 +299,10 @@ drop policy if exists "recommendations_select_for_patient" on public.recommendat
 drop policy if exists "complaints_select_own" on public.complaints;
 drop policy if exists "complaints_insert_own" on public.complaints;
 drop policy if exists "complaints_update_own" on public.complaints;
+drop policy if exists "complaints_select_as_doctor" on public.complaints;
+drop policy if exists "complaints_insert_as_doctor" on public.complaints;
+drop policy if exists "complaint_comments_select_participants" on public.complaint_comments;
+drop policy if exists "complaint_comments_insert_participant" on public.complaint_comments;
 
 drop policy if exists "chats_select_own" on public.chats;
 drop policy if exists "chats_insert_own" on public.chats;
@@ -282,6 +328,25 @@ drop policy if exists "doctor_notifications_update_own" on public.doctor_notific
 create policy "profiles_select_own"
 on public.profiles for select
 using (auth.uid() = id or role = 'doctor');
+
+create policy "profiles_select_complaint_counterparty"
+on public.profiles for select
+using (
+  exists (
+    select 1
+    from public.complaints c
+    where
+      (c.patient_id = profiles.id and c.doctor_id = auth.uid())
+      or (c.doctor_id = profiles.id and c.patient_id = auth.uid())
+  )
+);
+
+-- Lets patients (and anon) load doctor rows for directory + "View profile" / RPC fallback.
+create policy "profiles_select_doctor_directory"
+on public.profiles
+for select
+to authenticated, anon
+using (lower(trim(coalesce(role, ''))) = 'doctor');
 
 create policy "profiles_update_own"
 on public.profiles for update
@@ -405,19 +470,105 @@ create policy "recommendations_select_for_patient"
 on public.recommendations for select
 using (patient_id is null or patient_id = auth.uid());
 
--- Complaints policies
+-- Complaints policies (complainant_id: who filed; patient_id: patient subject of the complaint)
 create policy "complaints_select_own"
 on public.complaints for select
-using (auth.uid() = patient_id);
+using (
+  complainant_id = auth.uid()
+  or (
+    patient_id = auth.uid()
+    and complainant_id is distinct from patient_id
+  )
+);
 
 create policy "complaints_insert_own"
 on public.complaints for insert
-with check (auth.uid() = patient_id);
+with check (patient_id = auth.uid());
+
+create policy "complaints_insert_as_doctor"
+on public.complaints for insert
+with check (
+  doctor_id = auth.uid()
+  and complainant_id = auth.uid()
+  and patient_id <> auth.uid()
+  and exists (
+    select 1
+    from public.appointments a
+    where a.doctor_id = auth.uid()
+      and a.patient_id = complaints.patient_id
+  )
+);
 
 create policy "complaints_update_own"
 on public.complaints for update
-using (auth.uid() = patient_id)
-with check (auth.uid() = patient_id);
+using (complainant_id = auth.uid())
+with check (complainant_id = auth.uid());
+
+create policy "complaints_select_as_doctor"
+on public.complaints for select
+using (
+  doctor_id = auth.uid()
+  and complainant_id is distinct from doctor_id
+);
+
+-- Complaint comments: who may see / post on a complaint thread
+create or replace function public.can_access_complaint(complaint_uuid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.complaints c
+    where c.id = complaint_uuid
+      and (
+        c.patient_id = auth.uid()
+        or (c.doctor_id is not null and c.doctor_id = auth.uid())
+        or exists (
+          select 1 from public.profiles p
+          where p.id = auth.uid() and p.role = 'admin'
+        )
+      )
+  );
+$$;
+
+grant execute on function public.can_access_complaint(uuid) to authenticated;
+
+create or replace function public.complaint_comments_set_author_meta()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  select
+    coalesce(nullif(trim(p.full_name), ''), nullif(trim(p.email::text), ''), 'User'),
+    p.role::text
+  into new.author_display_name, new.author_role
+  from public.profiles p
+  where p.id = new.author_id;
+  new.author_display_name := coalesce(new.author_display_name, 'User');
+  return new;
+end;
+$$;
+
+drop trigger if exists complaint_comments_author_meta on public.complaint_comments;
+create trigger complaint_comments_author_meta
+before insert on public.complaint_comments
+for each row execute procedure public.complaint_comments_set_author_meta();
+
+create policy "complaint_comments_select_participants"
+on public.complaint_comments for select
+using (public.can_access_complaint(complaint_id));
+
+create policy "complaint_comments_insert_participant"
+on public.complaint_comments for insert
+with check (
+  author_id = auth.uid()
+  and public.can_access_complaint(complaint_id)
+);
 
 -- Chats policies
 create policy "chats_select_own"

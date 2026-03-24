@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PatientDataService {
@@ -27,6 +29,11 @@ class PatientDataService {
     return '$y-$m-$d';
   }
 
+  static bool _isDoctorRole(dynamic role) {
+    return role != null &&
+        role.toString().trim().toLowerCase() == 'doctor';
+  }
+
   static String _displayNameFromEmail(String? email) {
     final localPart = (email ?? '').split('@').first.trim();
     if (localPart.isEmpty) return 'Doctor';
@@ -42,6 +49,38 @@ class PatientDataService {
         .join(' ');
   }
 
+  static int? _ratingFromRow(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.round();
+    return int.tryParse(value.toString());
+  }
+
+  /// Shapes raw `appointments` rows for the patient UI (dates, rating type).
+  static Map<String, dynamic> mapAppointmentRowForPatient(
+    Map<String, dynamic> row,
+  ) {
+    final out = Map<String, dynamic>.from(row);
+    final rawDate = row['appointment_date'];
+    if (rawDate != null) {
+      final dt = DateTime.tryParse(rawDate.toString());
+      if (dt != null) {
+        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        final m = dt.month.toString().padLeft(2, '0');
+        final d = dt.day.toString().padLeft(2, '0');
+        out['date'] = '${days[dt.weekday - 1]} $d/$m/${dt.year}';
+      }
+    }
+    if (row['appointment_time'] != null) {
+      out['time'] = row['appointment_time'];
+    }
+    if (row['doctor_name'] != null) {
+      out['name'] = row['doctor_name'];
+    }
+    out['rating'] = _ratingFromRow(row['rating']);
+    return out;
+  }
+
   static Future<List<Map<String, dynamic>>> fetchAppointments() async {
     try {
       final data = await _client
@@ -49,23 +88,71 @@ class PatientDataService {
           .select()
           .eq('patient_id', _uid)
           .order('appointment_date', ascending: false);
-      return List<Map<String, dynamic>>.from(data);
+      final rows = List<Map<String, dynamic>>.from(data);
+      return rows.map(mapAppointmentRowForPatient).toList();
     } catch (e) {
       if (_isMissingTableError(e)) return [];
       rethrow;
     }
   }
 
+  /// Persists rating on a completed appointment and notifies the doctor.
   static Future<void> submitAppointmentRating({
-    required dynamic appointmentId,
+    required String appointmentId,
+    required String doctorId,
+    required String patientDisplayName,
     required int rating,
+    String? ratingComment,
   }) async {
+    if (rating < 1 || rating > 5) {
+      throw ArgumentError.value(rating, 'rating', 'must be between 1 and 5');
+    }
     try {
-      await _client
+      final payload = <String, dynamic>{
+        'rating': rating,
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+      final c = ratingComment?.trim();
+      if (c != null && c.isNotEmpty) {
+        payload['rating_comment'] = c;
+      }
+      final updated = await _client
           .from('appointments')
-          .update({'rating': rating})
+          .update(payload)
           .eq('id', appointmentId)
-          .eq('patient_id', _uid);
+          .eq('patient_id', _uid)
+          .eq('status', 'Completed')
+          .select('id')
+          .maybeSingle();
+
+      if (updated == null) {
+        throw Exception(
+          'Could not save rating. The appointment must be completed.',
+        );
+      }
+
+      if (doctorId.isNotEmpty) {
+        try {
+          var message =
+              '$patientDisplayName rated their consultation $rating out of 5.';
+          final note = ratingComment?.trim();
+          if (note != null && note.isNotEmpty) {
+            final excerpt =
+                note.length > 140 ? '${note.substring(0, 140)}…' : note;
+            message = '$message “$excerpt”';
+          }
+          await _client.from('doctor_notifications').insert({
+            'doctor_id': doctorId,
+            'title': 'New patient rating',
+            'message': message,
+            'type': 'rating',
+            'is_read': false,
+            'related_appointment_id': appointmentId,
+          });
+        } catch (_) {
+          // Rating is saved; notification is best-effort.
+        }
+      }
     } catch (e) {
       if (_isMissingTableError(e)) throw _setupRequired('appointments');
       rethrow;
@@ -231,14 +318,147 @@ class PatientDataService {
     }
   }
 
+  /// Full public view for a doctor (name, specialization, ratings, reviews).
+  /// Uses RPC `get_doctor_public_profile` when deployed (docs/SUPABASE_DOCTOR_PUBLIC_PROFILE.sql);
+  /// otherwise reads [profiles] directly (ratings/reviews empty — RLS blocks other patients' rows).
+  static Map<String, dynamic>? _doctorPublicProfileFromRpcRaw(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is Map<String, dynamic>) {
+      return raw;
+    }
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+    if (raw is String) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> fetchDoctorPublicProfile(
+    String doctorId,
+  ) async {
+    final id = doctorId.trim();
+    if (id.isEmpty) return null;
+
+    try {
+      final raw = await _client.rpc(
+        'get_doctor_public_profile',
+        params: {'p_doctor_id': id},
+      );
+      final map = _doctorPublicProfileFromRpcRaw(raw);
+      if (map != null &&
+          map['found'] != false &&
+          map['profile'] != null) {
+        return map;
+      }
+    } catch (_) {
+      // Function missing, wrong signature, or SQL error inside (e.g. missing column).
+    }
+
+    return _fetchDoctorPublicProfileFallback(id);
+  }
+
+  static Future<Map<String, dynamic>?> _fetchDoctorPublicProfileFallback(
+    String doctorId,
+  ) async {
+    Map<String, dynamic>? buildPayload(Map<String, dynamic> m) {
+      if (m.isEmpty) return null;
+      final name = (m['full_name'] ?? '').toString().trim();
+      if (name.isEmpty) {
+        m['full_name'] = _displayNameFromEmail(m['email']?.toString());
+      }
+      final created = m['created_at'];
+      int years = 0;
+      final yp = m['years_of_practice'];
+      if (yp is int) {
+        years = yp;
+      } else if (yp != null) {
+        years = int.tryParse(yp.toString()) ?? 0;
+      }
+      if (years <= 0 && created != null) {
+        final dt = DateTime.tryParse(created.toString());
+        if (dt != null) {
+          final now = DateTime.now();
+          years = now.year - dt.year;
+          if (now.month < dt.month ||
+              (now.month == dt.month && now.day < dt.day)) {
+            years -= 1;
+          }
+          if (years < 0) years = 0;
+        }
+      }
+      return {
+        'found': true,
+        'profile': {
+          'id': m['id'],
+          'full_name': m['full_name'],
+          'specialization': m['specialization'],
+          'avatar_url': m['avatar_url'],
+          'email': m['email'],
+          'phone': m['phone'],
+          'years_of_practice': years,
+        },
+        'average_rating': 0.0,
+        'rating_count': 0,
+        'reviews': <dynamic>[],
+        '_fallback': true,
+      };
+    }
+
+    try {
+      // Do not filter role in SQL (whitespace/case breaks `.eq('role','doctor')`); RLS + app check instead.
+      final row = await _client
+          .from('profiles')
+          .select(
+            'id, full_name, specialization, email, phone, avatar_url, created_at, role',
+          )
+          .eq('id', doctorId)
+          .maybeSingle();
+      if (row == null) return null;
+      final m = Map<String, dynamic>.from(row);
+      if (!_isDoctorRole(m['role'])) return null;
+      m.remove('role');
+      return buildPayload(m);
+    } catch (_) {
+      try {
+        final row = await _client
+            .from('profiles')
+            .select(
+              'id, full_name, specialization, email, phone, created_at, role',
+            )
+            .eq('id', doctorId)
+            .maybeSingle();
+        if (row == null) return null;
+        final m = Map<String, dynamic>.from(row);
+        if (!_isDoctorRole(m['role'])) return null;
+        m.remove('role');
+        return buildPayload(m);
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> fetchDoctors() async {
     try {
       final data = await _client
           .from('profiles')
-          .select('id, full_name, specialization, email')
-          .eq('role', 'doctor')
+          .select('id, full_name, specialization, email, avatar_url, role')
           .order('full_name');
-      final doctors = List<Map<String, dynamic>>.from(data);
+      final doctors = List<Map<String, dynamic>>.from(data)
+          .where((d) => _isDoctorRole(d['role']))
+          .map((d) {
+            final m = Map<String, dynamic>.from(d);
+            m.remove('role');
+            return m;
+          })
+          .toList();
       return doctors.map((d) {
         final fullName = (d['full_name'] ?? '').toString().trim();
         if (fullName.isNotEmpty) return d;
@@ -261,6 +481,7 @@ class PatientDataService {
   }) async {
     try {
       await _client.from('complaints').insert({
+        'complainant_id': _uid,
         'patient_id': _uid,
         'category': category,
         'description': description,
@@ -270,6 +491,76 @@ class PatientDataService {
       });
     } catch (e) {
       if (_isMissingTableError(e)) throw _setupRequired('complaints');
+      rethrow;
+    }
+  }
+
+  static String _formatComplaintDate(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    try {
+      final dt = DateTime.parse(iso).toLocal();
+      final m = dt.month.toString().padLeft(2, '0');
+      final d = dt.day.toString().padLeft(2, '0');
+      return '${dt.year}-$m-$d';
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  static String _truncateComplaint(String text, int max) {
+    final t = text.trim();
+    if (t.length <= max) return t;
+    return '${t.substring(0, max)}…';
+  }
+
+  /// Current user's complaints (newest first), with optional doctor display name.
+  static Future<List<Map<String, dynamic>>> fetchMyComplaints() async {
+    try {
+      final raw = await _client
+          .from('complaints')
+          .select()
+          .eq('complainant_id', _uid)
+          .order('created_at', ascending: false);
+      final rows = List<Map<String, dynamic>>.from(raw);
+
+      final doctorIds = <String>{};
+      for (final r in rows) {
+        final did = r['doctor_id']?.toString();
+        if (did != null && did.isNotEmpty) doctorIds.add(did);
+      }
+
+      Map<String, Map<String, dynamic>> doctorsById = {};
+      if (doctorIds.isNotEmpty) {
+        final profs = await _client
+            .from('profiles')
+            .select('id, full_name')
+            .inFilter('id', doctorIds.toList());
+        for (final p in List<Map<String, dynamic>>.from(profs)) {
+          final id = p['id']?.toString();
+          if (id != null) doctorsById[id] = p;
+        }
+      }
+
+      return rows.map((r) {
+        final did = r['doctor_id']?.toString();
+        final doc = (did != null && did.isNotEmpty) ? doctorsById[did] : null;
+        final category = r['category']?.toString() ?? '';
+        final description = r['description']?.toString() ?? '';
+        final created = r['created_at']?.toString();
+        return {
+          'id': r['id']?.toString(),
+          'category': category,
+          'description': description,
+          'status': r['status']?.toString() ?? 'Pending',
+          'created_at': created,
+          'date': _formatComplaintDate(created),
+          'doctorName': doc?['full_name']?.toString(),
+          'attachment_path': r['attachment_path']?.toString(),
+          'summary': '$category: ${_truncateComplaint(description, 100)}',
+        };
+      }).toList();
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
       rethrow;
     }
   }

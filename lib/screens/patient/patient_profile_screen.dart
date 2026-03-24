@@ -26,6 +26,17 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     _loadProfile();
   }
 
+  bool _profileHasPhoto() {
+    final u = _profile?['avatar_url']?.toString().trim();
+    return u != null && u.isNotEmpty;
+  }
+
+  ImageProvider? _profileAvatarImage() {
+    final u = _profile?['avatar_url']?.toString().trim();
+    if (u == null || u.isEmpty) return null;
+    return NetworkImage(u);
+  }
+
   Future<void> _loadProfile() async {
     setState(() {
       _loading = true;
@@ -81,6 +92,16 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
                     children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back_rounded,
+                            color: Colors.white,
+                          ),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ),
                       // Logo
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -125,14 +146,17 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                                 ),
                               ],
                             ),
-                            child: const CircleAvatar(
+                            child: CircleAvatar(
                               radius: 50,
-                              backgroundColor: Color(0xFFE6E9F4),
-                              child: Icon(
-                                Icons.person_rounded,
-                                size: 50,
-                                color: Color(0xFF4A5568),
-                              ),
+                              backgroundColor: const Color(0xFFE6E9F4),
+                              backgroundImage: _profileAvatarImage(),
+                              child: _profileHasPhoto()
+                                  ? null
+                                  : const Icon(
+                                      Icons.person_rounded,
+                                      size: 50,
+                                      color: Color(0xFF4A5568),
+                                    ),
                             ),
                           ),
                           Positioned(

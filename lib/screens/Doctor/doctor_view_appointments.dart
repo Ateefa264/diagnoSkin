@@ -85,6 +85,8 @@ class _DoctorViewAppointmentsPageState
                 itemCount: appointments.length,
                 itemBuilder: (context, index) {
                   final appt = appointments[index];
+                  final ratingRemark =
+                      appt['rating_comment']?.toString().trim() ?? '';
 
                   return Container(
                     margin: const EdgeInsets.only(bottom: 16),
@@ -235,6 +237,24 @@ class _DoctorViewAppointmentsPageState
                                     ),
                                   ],
                                 ),
+                                if (ratingRemark.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 200,
+                                      ),
+                                      child: Text(
+                                        ratingRemark,
+                                        textAlign: TextAlign.end,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          height: 1.3,
+                                          color: Colors.grey.shade700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                               ] else ...[
                                 const SizedBox.shrink(),
                               ],

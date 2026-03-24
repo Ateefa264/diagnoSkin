@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../../services/patient_data_service.dart';
 
 class BookAppointmentPage extends StatefulWidget {
-  const BookAppointmentPage({super.key});
+  const BookAppointmentPage({super.key, this.initialDoctorId});
+
+  /// When set, pre-selects this doctor after the list loads.
+  final String? initialDoctorId;
 
   @override
   State<BookAppointmentPage> createState() => _BookAppointmentPageState();
@@ -30,7 +33,17 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
   Future<void> _loadDoctors() async {
     try {
       final data = await PatientDataService.fetchDoctors();
-      setState(() => _doctors = data);
+      if (!mounted) return;
+      var index = 0;
+      final want = widget.initialDoctorId?.trim();
+      if (want != null && want.isNotEmpty) {
+        final i = data.indexWhere((d) => d['id'].toString() == want);
+        if (i >= 0) index = i;
+      }
+      setState(() {
+        _doctors = data;
+        _selectedDoctor = index;
+      });
       if (data.isNotEmpty) {
         await _loadAvailableTimes();
       }

@@ -216,6 +216,196 @@ class DoctorDataService {
     }
   }
 
+  static String _formatComplaintDate(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    try {
+      final dt = DateTime.parse(iso).toLocal();
+      final m = dt.month.toString().padLeft(2, '0');
+      final d = dt.day.toString().padLeft(2, '0');
+      return '${dt.year}-$m-$d';
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  static String _truncateComplaint(String text, int max) {
+    final t = text.trim();
+    if (t.length <= max) return t;
+    return '${t.substring(0, max)}…';
+  }
+
+  /// Patients who have at least one appointment with this doctor (for complaint picker).
+  static Future<List<Map<String, dynamic>>> fetchPatientsForComplaintPicker() async {
+    try {
+      final appointments = await fetchDoctorAppointments();
+      final patientIds = <String>{};
+      for (final a in appointments) {
+        final pid = a['patient_id']?.toString();
+        if (pid != null && pid.isNotEmpty) patientIds.add(pid);
+      }
+      if (patientIds.isEmpty) return [];
+
+      final profs = await _client
+          .from('profiles')
+          .select('id, full_name, email')
+          .inFilter('id', patientIds.toList());
+      final byId = <String, Map<String, dynamic>>{};
+      for (final p in List<Map<String, dynamic>>.from(profs)) {
+        final id = p['id']?.toString();
+        if (id != null) byId[id] = p;
+      }
+
+      final list = patientIds.map((id) {
+        final p = byId[id];
+        final name = p?['full_name']?.toString().trim();
+        final display = (name != null && name.isNotEmpty)
+            ? name
+            : (p?['email']?.toString().split('@').first ?? 'Patient');
+        return {'id': id, 'full_name': display};
+      }).toList()
+        ..sort((a, b) => (a['full_name'] as String).toLowerCase().compareTo(
+              (b['full_name'] as String).toLowerCase(),
+            ));
+      return list;
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  /// Complaints filed by the current doctor about a patient (newest first).
+  static Future<List<Map<String, dynamic>>> fetchMyFiledComplaints() async {
+    try {
+      final raw = await _client
+          .from('complaints')
+          .select()
+          .eq('complainant_id', _uid)
+          .order('created_at', ascending: false);
+      final rows = List<Map<String, dynamic>>.from(raw);
+
+      final patientIds = <String>{};
+      for (final r in rows) {
+        final pid = r['patient_id']?.toString();
+        if (pid != null && pid.isNotEmpty) patientIds.add(pid);
+      }
+
+      Map<String, Map<String, dynamic>> patientsById = {};
+      if (patientIds.isNotEmpty) {
+        final profs = await _client
+            .from('profiles')
+            .select('id, full_name')
+            .inFilter('id', patientIds.toList());
+        for (final p in List<Map<String, dynamic>>.from(profs)) {
+          final id = p['id']?.toString();
+          if (id != null) patientsById[id] = p;
+        }
+      }
+
+      return rows.map((r) {
+        final pid = r['patient_id']?.toString();
+        final patient =
+            (pid != null && pid.isNotEmpty) ? patientsById[pid] : null;
+        final category = r['category']?.toString() ?? '';
+        final description = r['description']?.toString() ?? '';
+        final created = r['created_at']?.toString();
+        return {
+          'id': r['id']?.toString(),
+          'category': category,
+          'description': description,
+          'status': r['status']?.toString() ?? 'Pending',
+          'created_at': created,
+          'date': _formatComplaintDate(created),
+          'patientName': patient?['full_name']?.toString(),
+          'attachment_path': r['attachment_path']?.toString(),
+          'summary': '$category: ${_truncateComplaint(description, 100)}',
+          'filedByDoctor': true,
+        };
+      }).toList();
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<void> submitComplaintAgainstPatient({
+    required String patientId,
+    required String category,
+    required String description,
+    String? attachmentPath,
+  }) async {
+    try {
+      await _client.from('complaints').insert({
+        'complainant_id': _uid,
+        'patient_id': patientId,
+        'doctor_id': _uid,
+        'category': category,
+        'description': description,
+        'attachment_path': attachmentPath,
+        'status': 'Pending',
+      });
+    } catch (e) {
+      if (_isMissingTableError(e)) {
+        throw Exception(
+          'Complaints need the complainant_id migration. Run docs/SUPABASE_DOCTOR_FILE_COMPLAINTS.sql in Supabase.',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// Complaints filed against the current doctor (newest first).
+  static Future<List<Map<String, dynamic>>> fetchComplaintsAboutMe() async {
+    try {
+      final raw = await _client
+          .from('complaints')
+          .select()
+          .eq('doctor_id', _uid)
+          .order('created_at', ascending: false);
+      final rows = List<Map<String, dynamic>>.from(raw);
+
+      final patientIds = <String>{};
+      for (final r in rows) {
+        final pid = r['patient_id']?.toString();
+        if (pid != null && pid.isNotEmpty) patientIds.add(pid);
+      }
+
+      Map<String, Map<String, dynamic>> patientsById = {};
+      if (patientIds.isNotEmpty) {
+        final profs = await _client
+            .from('profiles')
+            .select('id, full_name')
+            .inFilter('id', patientIds.toList());
+        for (final p in List<Map<String, dynamic>>.from(profs)) {
+          final id = p['id']?.toString();
+          if (id != null) patientsById[id] = p;
+        }
+      }
+
+      return rows.map((r) {
+        final pid = r['patient_id']?.toString();
+        final patient =
+            (pid != null && pid.isNotEmpty) ? patientsById[pid] : null;
+        final category = r['category']?.toString() ?? '';
+        final description = r['description']?.toString() ?? '';
+        final created = r['created_at']?.toString();
+        return {
+          'id': r['id']?.toString(),
+          'category': category,
+          'description': description,
+          'status': r['status']?.toString() ?? 'Pending',
+          'created_at': created,
+          'date': _formatComplaintDate(created),
+          'patientName': patient?['full_name']?.toString(),
+          'attachment_path': r['attachment_path']?.toString(),
+          'summary': '$category: ${_truncateComplaint(description, 100)}',
+        };
+      }).toList();
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
   static Future<void> sendDoctorMessage({
     required String threadId,
     required String message,

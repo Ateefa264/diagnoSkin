@@ -1,9 +1,47 @@
 import 'package:flutter/material.dart';
+import '../../services/admin_doctor_verification_service.dart';
 import '../../utils/responsive.dart';
 import 'admin_doctor_review_screen.dart';
 
-class AdminPendingApprovalsScreen extends StatelessWidget {
+class AdminPendingApprovalsScreen extends StatefulWidget {
   const AdminPendingApprovalsScreen({super.key});
+
+  @override
+  State<AdminPendingApprovalsScreen> createState() =>
+      _AdminPendingApprovalsScreenState();
+}
+
+class _AdminPendingApprovalsScreenState extends State<AdminPendingApprovalsScreen> {
+  List<Map<String, dynamic>> _pendingDoctors = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await AdminDoctorVerificationService.fetchPendingDoctors();
+      if (!mounted) return;
+      setState(() {
+        _pendingDoctors = data;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,8 +85,56 @@ class AdminPendingApprovalsScreen extends StatelessWidget {
         backgroundColor: Colors.white,
         elevation: 1,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loading ? null : _load,
+          ),
+        ],
       ),
-      body: pendingDoctors.isEmpty
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: EdgeInsets.all(rw(24)),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: rs(46),
+                      color: const Color(0xFFEF4444),
+                    ),
+                    SizedBox(height: rh(12)),
+                    Text(
+                      'Could not load pending approvals',
+                      style: TextStyle(
+                        fontSize: rs(15),
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF2C3E50),
+                      ),
+                    ),
+                    SizedBox(height: rh(8)),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: rs(12),
+                        color: const Color(0xFF718096),
+                      ),
+                    ),
+                    SizedBox(height: rh(14)),
+                    FilledButton(
+                      onPressed: _load,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : _pendingDoctors.isEmpty
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -69,28 +155,34 @@ class AdminPendingApprovalsScreen extends StatelessWidget {
                 ],
               ),
             )
-          : ListView.builder(
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.builder(
               padding: EdgeInsets.all(rw(16)),
-              itemCount: pendingDoctors.length,
+              itemCount: _pendingDoctors.length,
               itemBuilder: (context, index) {
-                final doctor = pendingDoctors[index];
+                final doctor = _pendingDoctors[index];
                 return _buildDoctorCard(
                   context,
                   responsive,
                   doctor: doctor,
-                  onViewDetails: () {
-                    Navigator.push(
+                  onViewDetails: () async {
+                    final changed = await Navigator.push<bool>(
                       context,
                       MaterialPageRoute(
                         builder: (context) => AdminDoctorReviewScreen(
-                          doctorId: doctor['id'],
-                          doctorName: doctor['name'],
+                          doctorId: doctor['doctor_id'] as String,
+                          doctorName: doctor['name'] as String,
                         ),
                       ),
                     );
+                    if (changed == true && mounted) {
+                      _load();
+                    }
                   },
                 );
               },
+            ),
             ),
     );
   }
@@ -135,7 +227,7 @@ class AdminPendingApprovalsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        doctor['name'],
+                        doctor['name']?.toString() ?? 'Doctor',
                         style: TextStyle(
                           fontSize: rs(16),
                           fontWeight: FontWeight.w600,
@@ -144,7 +236,7 @@ class AdminPendingApprovalsScreen extends StatelessWidget {
                       ),
                       SizedBox(height: rh(4)),
                       Text(
-                        doctor['specialization'],
+                        doctor['specialization']?.toString() ?? '—',
                         style: TextStyle(
                           fontSize: rs(14),
                           color: const Color(0xFF718096),
@@ -168,7 +260,7 @@ class AdminPendingApprovalsScreen extends StatelessWidget {
                 SizedBox(width: rw(8)),
                 Expanded(
                   child: Text(
-                    'License: ${doctor['license']}',
+                    'License: ${doctor['license'] ?? '—'}',
                     style: TextStyle(
                       fontSize: rs(13),
                       color: const Color(0xFF4A5568),
@@ -188,7 +280,7 @@ class AdminPendingApprovalsScreen extends StatelessWidget {
                 SizedBox(width: rw(8)),
                 Expanded(
                   child: Text(
-                    doctor['phone'],
+                    doctor['phone']?.toString() ?? '—',
                     style: TextStyle(
                       fontSize: rs(13),
                       color: const Color(0xFF4A5568),

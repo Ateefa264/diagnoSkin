@@ -53,70 +53,177 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     return Icons.wifi_calling_3_outlined;
   }
 
+  bool _hasSavedRating(Map<String, dynamic> appt) {
+    final r = appt['rating'];
+    if (r == null) return false;
+    if (r is int) return r >= 1 && r <= 5;
+    if (r is num) return r >= 1 && r <= 5;
+    final parsed = int.tryParse(r.toString());
+    return parsed != null && parsed >= 1 && parsed <= 5;
+  }
+
+  int _ratingValue(Map<String, dynamic> appt) {
+    final r = appt['rating'];
+    if (r is int) return r;
+    if (r is num) return r.round();
+    return int.tryParse(r?.toString() ?? '') ?? 0;
+  }
+
+  String? _ratingCommentText(Map<String, dynamic> appt) {
+    final c = appt['rating_comment']?.toString().trim();
+    if (c == null || c.isEmpty) return null;
+    return c;
+  }
+
   void _showRatingDialog(int index) async {
-    int selected = (appointments[index]['rating'] as int?) ?? 0;
+    final appt = appointments[index];
+    int selected = _ratingValue(appt);
+    if (selected < 1 || selected > 5) selected = 0;
+
+    final commentController = TextEditingController();
 
     await showDialog<void>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
+        bool submitting = false;
         return StatefulBuilder(
           builder: (context, setStateDialog) {
+            final doctorLabel =
+                (appt['doctor_name'] ?? appt['name'] ?? 'your doctor')
+                    .toString();
+
             return AlertDialog(
-              title: Text('Rate ${appointments[index]['name']}'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('How would you rate your consultation?'),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(5, (i) {
-                      final starIndex = i + 1;
-                      return IconButton(
-                        onPressed: () =>
-                            setStateDialog(() => selected = starIndex),
-                        icon: Icon(
-                          Icons.star,
-                          color: selected >= starIndex
-                              ? Colors.amber
-                              : Colors.grey,
-                        ),
-                      );
-                    }),
-                  ),
-                ],
+              title: Text('Rate $doctorLabel'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('How would you rate your consultation?'),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(5, (i) {
+                        final starIndex = i + 1;
+                        return IconButton(
+                          onPressed: submitting
+                              ? null
+                              : () =>
+                                  setStateDialog(() => selected = starIndex),
+                          icon: Icon(
+                            Icons.star,
+                            color: selected >= starIndex
+                                ? Colors.amber
+                                : Colors.grey,
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: commentController,
+                      maxLines: 3,
+                      enabled: !submitting,
+                      decoration: const InputDecoration(
+                        labelText: 'Remarks (optional)',
+                        hintText:
+                            'Short feedback; may appear on the doctor\'s public profile',
+                        border: OutlineInputBorder(),
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed:
+                      submitting ? null : () => Navigator.pop(dialogContext),
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton(
-                  onPressed: () {
-                    if (selected == 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please select a rating')),
-                      );
-                      return;
-                    }
-                    setState(() => appointments[index]['rating'] = selected);
-                    PatientDataService.submitAppointmentRating(
-                      appointmentId: appointments[index]['id'],
-                      rating: selected,
-                    );
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Rating submitted')),
-                    );
-                  },
-                  child: const Text('Submit'),
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          if (selected == 0) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Please select a rating'),
+                              ),
+                            );
+                            return;
+                          }
+
+                          final id = appt['id']?.toString() ?? '';
+                          final doctorId = appt['doctor_id']?.toString() ?? '';
+                          final patientName =
+                              (appt['patient_name'] ?? 'A patient').toString();
+
+                          if (id.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Missing appointment id'),
+                              ),
+                            );
+                            return;
+                          }
+
+                          setStateDialog(() => submitting = true);
+                          try {
+                            await PatientDataService.submitAppointmentRating(
+                              appointmentId: id,
+                              doctorId: doctorId,
+                              patientDisplayName: patientName,
+                              rating: selected,
+                              ratingComment: commentController.text,
+                            );
+                            if (!mounted) return;
+                            setState(() {
+                              appointments[index]['rating'] = selected;
+                              final c = commentController.text.trim();
+                              if (c.isNotEmpty) {
+                                appointments[index]['rating_comment'] = c;
+                              }
+                            });
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Rating saved'),
+                              ),
+                            );
+                          } catch (e) {
+                            setStateDialog(() => submitting = false);
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  e is Exception
+                                      ? e.toString().replaceFirst(
+                                            'Exception: ',
+                                            '',
+                                          )
+                                      : 'Could not save rating',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  child: submitting
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Submit'),
                 ),
               ],
             );
           },
         );
       },
-    );
+    ).then((_) => commentController.dispose());
   }
 
   @override
@@ -154,6 +261,11 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                 itemBuilder: (context, index) {
                   final appt = appointments[index];
 
+                  final remark = appt['status'] == 'Completed' &&
+                          _hasSavedRating(appt)
+                      ? _ratingCommentText(appt)
+                      : null;
+
                   return Container(
                     margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.all(14),
@@ -168,8 +280,11 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                         ),
                       ],
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Row(
+                          children: [
                         CircleAvatar(
                           radius: 28,
                           backgroundColor: const Color(0xFFE6E9F4),
@@ -282,22 +397,23 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
 
                             // Rating or Rate action for completed
                             if (appt["status"] == "Completed") ...[
-                              if (appt.containsKey('rating') &&
-                                  appt['rating'] != null) ...[
+                              if (_hasSavedRating(appt)) ...[
                                 Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(
-                                      Icons.star,
-                                      color: Colors.amber,
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${appt['rating']}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
+                                    ...List.generate(5, (i) {
+                                      final filled =
+                                          i < _ratingValue(appt);
+                                      return Icon(
+                                        filled
+                                            ? Icons.star_rounded
+                                            : Icons.star_outline_rounded,
+                                        color: filled
+                                            ? Colors.amber
+                                            : Colors.grey.shade400,
+                                        size: 18,
+                                      );
+                                    }),
                                   ],
                                 ),
                               ] else ...[
@@ -309,6 +425,32 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                             ],
                           ],
                         ),
+                      ],
+                    ),
+                        if (remark != null) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 16,
+                                color: Colors.grey.shade600,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  remark,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey.shade800,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   );

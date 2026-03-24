@@ -33,10 +33,28 @@ class Responsive {
   // Border radius based on shortest side
   double radius(double percentage) => shortestSide * percentage;
 
-  // Helper methods for common responsive values
-  double fromWidth(double value) => width * (value / 100);
-  double fromHeight(double value) => height * (value / 100);
-  double fromShortest(double value) => shortestSide * (value / 100);
+  /// Design canvas used across the app for `rw` / `rh` / `rs` helpers.
+  static const double _designWidth = 375;
+  static const double _designHeight = 812;
+
+  /// Horizontal size: [designPixels] as on a **375pt-wide** layout (not % of screen).
+  /// Example: `fromWidth(16)` ≈ 16 logical px on an iPhone-sized width.
+  double fromWidth(double designPixels) =>
+      width * (designPixels / _designWidth);
+
+  /// Vertical size: [designPixels] as on an **812pt-tall** layout.
+  double fromHeight(double designPixels) =>
+      height * (designPixels / _designHeight);
+
+  /// Fonts, icons, radii: scale vs shortest side using the same 375 base as width.
+  double fromShortest(double designPixels) =>
+      shortestSide * (designPixels / _designWidth);
+
+  /// True fraction of screen width (0–1). Use when you intentionally want %.
+  double fractionOfWidth(double fraction) => width * fraction;
+
+  /// True fraction of screen height (0–1).
+  double fractionOfHeight(double fraction) => height * fraction;
 
   // Check device type
   bool get isMobile => width < 600;

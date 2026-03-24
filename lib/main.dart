@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config/supabase_config.dart';
 import 'screens/authentication/landing_screen.dart';
-import 'screens/admin/admin_dashboard_screen.dart';
+import 'screens/admin/admin_auth_gate_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -96,7 +96,7 @@ class DiagnoSkinApp extends StatelessWidget {
         ),
       ),
       home: const LandingScreen(),
-      //home: const AdminDashboardScreen(),
+      //home: const AdminAuthGateScreen(),
     );
   }
 }

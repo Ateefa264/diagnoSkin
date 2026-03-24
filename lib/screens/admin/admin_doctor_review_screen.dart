@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../services/admin_doctor_verification_service.dart';
 import '../../utils/responsive.dart';
 
-class AdminDoctorReviewScreen extends StatelessWidget {
+class AdminDoctorReviewScreen extends StatefulWidget {
   final String doctorId;
   final String doctorName;
 
@@ -12,23 +15,52 @@ class AdminDoctorReviewScreen extends StatelessWidget {
   });
 
   @override
+  State<AdminDoctorReviewScreen> createState() => _AdminDoctorReviewScreenState();
+}
+
+class _AdminDoctorReviewScreenState extends State<AdminDoctorReviewScreen> {
+  static const String _doctorDocsBucket = 'doctor-documents';
+  Map<String, dynamic>? _doctorData;
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await AdminDoctorVerificationService.fetchDoctorReviewDetails(
+        widget.doctorId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _doctorData = data;
+        _loading = false;
+        if (data == null) _error = 'Doctor verification not found.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final responsive = Responsive(context);
     double rw(double value) => responsive.fromWidth(value);
     double rh(double value) => responsive.fromHeight(value);
     double rs(double value) => responsive.fromShortest(value);
-
-    // Mock data - replace with actual data from backend
-    final Map<String, dynamic> doctorData = {
-      'name': doctorName,
-      'email': 'doctor@example.com',
-      'phone': '+1 (555) 123-4567',
-      'specialization': 'Dermatologist',
-      'license': 'DRM-45892-NY',
-      'degrees': ['MD, Harvard Medical School', 'Board Certified Dermatology'],
-      'clinic': 'New York Dermatology Center',
-      'address': '123 Medical Plaza, New York, NY 10001',
-    };
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FB),
@@ -41,174 +73,207 @@ class AdminDoctorReviewScreen extends StatelessWidget {
         elevation: 1,
         surfaceTintColor: Colors.transparent,
       ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(rw(16)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Profile Header
-            Card(
-              elevation: 0,
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(rs(12)),
-                side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
-              ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null || _doctorData == null
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(rw(20)),
-                child: Row(
+                padding: EdgeInsets.all(rw(24)),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    CircleAvatar(
-                      radius: rs(40),
-                      backgroundColor: const Color(0xFFDCFDF7),
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: rs(40),
-                        color: const Color(0xFF059669),
-                      ),
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: rs(48),
+                      color: const Color(0xFFEF4444),
                     ),
-                    SizedBox(width: rw(16)),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            doctorData['name'] as String,
-                            style: TextStyle(
-                              fontSize: rs(20),
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF2C3E50),
-                            ),
-                          ),
-                          SizedBox(height: rh(4)),
-                          Text(
-                            doctorData['specialization'] as String,
-                            style: TextStyle(
-                              fontSize: rs(14),
-                              color: const Color(0xFF718096),
-                            ),
-                          ),
-                        ],
-                      ),
+                    SizedBox(height: rh(12)),
+                    Text(
+                      _error ?? 'Could not load doctor details',
+                      textAlign: TextAlign.center,
+                    ),
+                    SizedBox(height: rh(16)),
+                    FilledButton(
+                      onPressed: _load,
+                      child: const Text('Retry'),
                     ),
                   ],
                 ),
               ),
-            ),
-            SizedBox(height: rh(16)),
+            )
+          : _buildContent(context, responsive),
+    );
+  }
 
-            // Contact Information
-            _buildSection(
-              context,
-              responsive,
-              title: 'Contact Information',
-              children: [
-                _buildInfoRow(
-                  responsive,
-                  icon: Icons.email_rounded,
-                  label: 'Email',
-                  value: doctorData['email'] as String,
-                ),
-                SizedBox(height: rh(12)),
-                _buildInfoRow(
-                  responsive,
-                  icon: Icons.phone_rounded,
-                  label: 'Phone',
-                  value: doctorData['phone'] as String,
-                ),
-              ],
-            ),
-            SizedBox(height: rh(16)),
+  Widget _buildContent(BuildContext context, Responsive responsive) {
+    final doctorData = _doctorData!;
+    double rw(double value) => responsive.fromWidth(value);
+    double rh(double value) => responsive.fromHeight(value);
+    double rs(double value) => responsive.fromShortest(value);
 
-            // Professional Information
-            _buildSection(
-              context,
-              responsive,
-              title: 'Professional Information',
-              children: [
-                _buildInfoRow(
-                  responsive,
-                  icon: Icons.badge_rounded,
-                  label: 'PMC License',
-                  value: doctorData['license'] as String,
-                ),
-                SizedBox(height: rh(12)),
-                _buildInfoRow(
-                  responsive,
-                  icon: Icons.local_hospital_rounded,
-                  label: 'Clinic',
-                  value: doctorData['clinic'] as String,
-                ),
-                SizedBox(height: rh(12)),
-                _buildInfoRow(
-                  responsive,
-                  icon: Icons.location_on_rounded,
-                  label: 'Address',
-                  value: doctorData['address'] as String,
-                ),
-              ],
-            ),
-            SizedBox(height: rh(16)),
+    final files = <Map<String, String>>[
+      {
+        'label': 'Medical License',
+        'value': doctorData['medicalLicenseUrl']?.toString() ??
+            doctorData['medicalLicenseFile']?.toString() ??
+            '—',
+      },
+      {
+        'label': 'Degree Certificate',
+        'value': doctorData['degreeCertificateUrl']?.toString() ??
+            doctorData['degreeCertificateFile']?.toString() ??
+            '—',
+      },
+      {
+        'label': 'CNIC Document',
+        'value': doctorData['cnicDocumentUrl']?.toString() ??
+            doctorData['cnicDocumentFile']?.toString() ??
+            '—',
+      },
+      {
+        'label': 'Specialization Certificate',
+        'value': doctorData['specializationCertificateUrl']?.toString() ??
+            doctorData['specializationCertificateFile']?.toString() ??
+            '—',
+      },
+    ];
 
-            // Degrees
-            _buildSection(
-              context,
-              responsive,
-              title: 'Degrees & Certifications',
-              children: [
-                ...(doctorData['degrees'] as List<String>).map<Widget>((
-                  degree,
-                ) {
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: rh(8)),
-                    child: Row(
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(rw(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Card(
+            elevation: 0,
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(rs(12)),
+              side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(rw(20)),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: rs(40),
+                    backgroundColor: const Color(0xFFDCFDF7),
+                    child: Icon(
+                      Icons.person_rounded,
+                      size: rs(40),
+                      color: const Color(0xFF059669),
+                    ),
+                  ),
+                  SizedBox(width: rw(16)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.school_rounded,
-                          size: rs(16),
-                          color: const Color(0xFF059669),
+                        Text(
+                          doctorData['name']?.toString() ?? widget.doctorName,
+                          style: TextStyle(
+                            fontSize: rs(20),
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF2C3E50),
+                          ),
                         ),
-                        SizedBox(width: rw(8)),
-                        Expanded(
-                          child: Text(
-                            degree,
-                            style: TextStyle(
-                              fontSize: rs(14),
-                              color: const Color(0xFF4A5568),
-                            ),
+                        SizedBox(height: rh(4)),
+                        Text(
+                          doctorData['specialization']?.toString() ?? '—',
+                          style: TextStyle(
+                            fontSize: rs(14),
+                            color: const Color(0xFF718096),
                           ),
                         ),
                       ],
                     ),
-                  );
-                }).toList(),
-              ],
+                  ),
+                ],
+              ),
             ),
-            SizedBox(height: rh(16)),
+          ),
+          SizedBox(height: rh(16)),
 
-            // Certificates (Placeholders)
-            _buildSection(
-              context,
-              responsive,
-              title: 'Certificates',
-              children: [
-                _buildCertificatePlaceholder(responsive, 'Medical License'),
-                SizedBox(height: rh(8)),
-                _buildCertificatePlaceholder(responsive, 'Degree Certificate'),
-                SizedBox(height: rh(8)),
-                _buildCertificatePlaceholder(responsive, 'CNIC'),
-              ],
-            ),
-            SizedBox(height: rh(24)),
+          _buildSection(
+            context,
+            responsive,
+            title: 'Contact Information',
+            children: [
+              _buildInfoRow(
+                responsive,
+                icon: Icons.email_rounded,
+                label: 'Email',
+                value: doctorData['email']?.toString() ?? '—',
+              ),
+              SizedBox(height: rh(12)),
+              _buildInfoRow(
+                responsive,
+                icon: Icons.phone_rounded,
+                label: 'Phone',
+                value: doctorData['phone']?.toString() ?? '—',
+              ),
+              SizedBox(height: rh(12)),
+              _buildInfoRow(
+                responsive,
+                icon: Icons.person_outline_rounded,
+                label: 'Gender',
+                value: doctorData['gender']?.toString() ?? '—',
+              ),
+            ],
+          ),
+          SizedBox(height: rh(16)),
 
-            // Action Buttons
+          _buildSection(
+            context,
+            responsive,
+            title: 'Professional Information',
+            children: [
+              _buildInfoRow(
+                responsive,
+                icon: Icons.badge_rounded,
+                label: 'CNIC',
+                value: doctorData['cnic']?.toString() ?? '—',
+              ),
+              SizedBox(height: rh(12)),
+              _buildInfoRow(
+                responsive,
+                icon: Icons.location_on_rounded,
+                label: 'Address',
+                value: doctorData['address']?.toString() ?? '—',
+              ),
+              SizedBox(height: rh(12)),
+              _buildInfoRow(
+                responsive,
+                icon: Icons.verified_user_rounded,
+                label: 'Status',
+                value: doctorData['status']?.toString() ?? 'pending',
+              ),
+            ],
+          ),
+          SizedBox(height: rh(16)),
+
+          _buildSection(
+            context,
+            responsive,
+            title: 'Submitted Documents',
+            children: files.map((f) {
+              return Padding(
+                padding: EdgeInsets.only(bottom: rh(8)),
+                child: _buildDocRow(
+                  responsive,
+                  f['label']!,
+                  f['value']!,
+                ),
+              );
+            }).toList(),
+          ),
+          SizedBox(height: rh(24)),
+
+          if ((doctorData['status']?.toString() ?? 'pending') == 'pending')
             Row(
               children: [
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () {
-                      _handleApprove(context);
-                    },
+                    onPressed: _busy ? null : () => _handleApprove(context),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF059669),
                       padding: EdgeInsets.symmetric(vertical: rh(14)),
@@ -229,9 +294,7 @@ class AdminDoctorReviewScreen extends StatelessWidget {
                 SizedBox(width: rw(12)),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () {
-                      _handleReject(context);
-                    },
+                    onPressed: _busy ? null : () => _handleReject(context),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: const Color(0xFFEF4444),
@@ -255,9 +318,8 @@ class AdminDoctorReviewScreen extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(height: rh(20)),
-          ],
-        ),
+          SizedBox(height: rh(20)),
+        ],
       ),
     );
   }
@@ -341,9 +403,11 @@ class AdminDoctorReviewScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCertificatePlaceholder(Responsive responsive, String name) {
+  Widget _buildDocRow(Responsive responsive, String name, String value) {
     double rw(double value) => responsive.fromWidth(value);
+    double rh(double value) => responsive.fromHeight(value);
     double rs(double value) => responsive.fromShortest(value);
+    final docRef = value.trim();
 
     return Container(
       padding: EdgeInsets.all(rw(12)),
@@ -353,6 +417,7 @@ class AdminDoctorReviewScreen extends StatelessWidget {
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
             Icons.picture_as_pdf_rounded,
@@ -362,84 +427,172 @@ class AdminDoctorReviewScreen extends StatelessWidget {
           SizedBox(width: rw(12)),
           Expanded(
             child: Text(
-              name,
+              '$name: $value',
               style: TextStyle(
                 fontSize: rs(14),
                 color: const Color(0xFF4A5568),
               ),
             ),
           ),
-          Icon(
-            Icons.visibility_rounded,
-            size: rs(18),
-            color: const Color(0xFF3B82F6),
+          SizedBox(width: rw(8)),
+          OutlinedButton.icon(
+            onPressed: () => _openDocument(docRef),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF3B82F6),
+              side: const BorderSide(color: Color(0xFF3B82F6), width: 1.2),
+              padding: EdgeInsets.symmetric(horizontal: rw(10), vertical: rh(8)),
+              minimumSize: Size(rw(70), rh(34)),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: Icon(
+              Icons.visibility_rounded,
+              size: rs(14),
+              color: const Color(0xFF3B82F6),
+            ),
+            label: Text(
+              'View',
+              style: TextStyle(
+                fontSize: rs(11),
+                color: const Color(0xFF3B82F6),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  void _handleApprove(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Approve Doctor'),
-        content: const Text('Are you sure you want to approve this doctor?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+  Future<void> _openDocument(String url) async {
+    if (url.isEmpty || url == '—') {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No document available for this item.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+      return;
+    }
+
+    var openUrl = url;
+    final isHttp = openUrl.startsWith('http://') || openUrl.startsWith('https://');
+    if (!isHttp) {
+      try {
+        openUrl = await Supabase.instance.client.storage
+            .from(_doctorDocsBucket)
+            .createSignedUrl(openUrl, 60 * 60);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not generate document link. Check storage policies.'),
+            backgroundColor: Color(0xFFEF4444),
           ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Doctor approved successfully'),
-                  backgroundColor: Color(0xFF059669),
-                ),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF059669),
-            ),
-            child: const Text('Approve'),
-          ),
-        ],
-      ),
+        );
+        return;
+      }
+    }
+
+    final uri = Uri.tryParse(openUrl);
+    if (uri == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invalid document URL.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+      return;
+    }
+
+    final opened = await launchUrl(uri, mode: LaunchMode.platformDefault);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open document.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleApprove(BuildContext context) async {
+    await _handleStatusUpdate(
+      context,
+      status: 'approved',
+      title: 'Approve Doctor',
+      question: 'Are you sure you want to approve this doctor?',
+      successMessage: 'Doctor approved successfully',
+      successColor: const Color(0xFF059669),
     );
   }
 
-  void _handleReject(BuildContext context) {
-    showDialog(
+  Future<void> _handleReject(BuildContext context) async {
+    await _handleStatusUpdate(
+      context,
+      status: 'rejected',
+      title: 'Reject Doctor',
+      question: 'Are you sure you want to reject this doctor?',
+      successMessage: 'Doctor rejected',
+      successColor: const Color(0xFFEF4444),
+    );
+  }
+
+  Future<void> _handleStatusUpdate(
+    BuildContext context, {
+    required String status,
+    required String title,
+    required String question,
+    required String successMessage,
+    required Color successColor,
+  }) async {
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reject Doctor'),
-        content: const Text('Are you sure you want to reject this doctor?'),
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(question),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Doctor rejected'),
-                  backgroundColor: Color(0xFFEF4444),
-                ),
-              );
-            },
+            onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: successColor,
             ),
-            child: const Text('Reject'),
+            child: Text(status == 'approved' ? 'Approve' : 'Reject'),
           ),
         ],
       ),
     );
+    if (ok != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await AdminDoctorVerificationService.updateVerificationStatus(
+        doctorId: widget.doctorId,
+        status: status,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(successMessage),
+          backgroundColor: successColor,
+        ),
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update status: $e'),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 }

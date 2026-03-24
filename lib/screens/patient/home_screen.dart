@@ -4,6 +4,7 @@ import 'ai_scan_screen.dart';
 import 'journal.dart';
 import 'book_appointment_screen.dart';
 import 'chat_list_screen.dart';
+import 'patient_profile_screen.dart';
 import '../Doctor/doctor_reccomentations_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -75,6 +76,20 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Colors.white,
         elevation: 1,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: 'Profile',
+            icon: const Icon(Icons.person_rounded),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PatientProfileScreen(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(

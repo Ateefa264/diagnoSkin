@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../services/auth_service.dart';
+import '../../utils/phone_validation.dart';
 import '../authentication/login_screen.dart';
 
 class DoctorSignupScreen extends StatefulWidget {
@@ -28,6 +31,10 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
   String? _degreeCertificateName;
   String? _cnicFileName;
   String? _specializationCertificateName;
+  Uint8List? _medicalLicenseBytes;
+  Uint8List? _degreeCertificateBytes;
+  Uint8List? _cnicFileBytes;
+  Uint8List? _specializationCertificateBytes;
 
   @override
   void dispose() {
@@ -39,15 +46,37 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
     super.dispose();
   }
 
-  void _pickFile(Function(String) onFilePicked) {
-    // Simulated file picker - In production, use file_picker package
+  Future<void> _pickFile({
+    required void Function(String) onNamePicked,
+    required void Function(Uint8List) onBytesPicked,
+  }) async {
+    final res = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+      withData: true,
+    );
+    final file = res?.files.single;
+    if (file == null) return;
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not read selected file. Please try again.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+      return;
+    }
     setState(() {
-      onFilePicked('document_${DateTime.now().millisecondsSinceEpoch}.pdf');
+      onNamePicked(file.name);
+      onBytesPicked(bytes);
     });
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('File selected successfully'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text('Selected: ${file.name}'),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -81,6 +110,18 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
       );
       return;
     }
+    if (_medicalLicenseBytes == null ||
+        _degreeCertificateBytes == null ||
+        _cnicFileBytes == null ||
+        (_hasSpecialization && _specializationCertificateBytes == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please re-select required documents.'),
+          backgroundColor: Color(0xFFEF4444),
+        ),
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
     try {
@@ -96,6 +137,55 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
         hasSpecialization: _hasSpecialization,
         specializationCertificateFile: _specializationCertificateName,
       );
+      final user = res.session?.user ?? res.user;
+      if (user == null) {
+        throw Exception('Account created but user session is missing.');
+      }
+
+      // Upload files to Supabase Storage and persist their real paths.
+      // Note: requires an authenticated session (email-confirmation flow may delay this).
+      if (res.session != null) {
+        final medicalPath = await AuthService.uploadDoctorDocument(
+          doctorId: user.id,
+          docType: 'medical_license',
+          fileName: _medicalLicenseName!,
+          bytes: _medicalLicenseBytes!,
+        );
+        final degreePath = await AuthService.uploadDoctorDocument(
+          doctorId: user.id,
+          docType: 'degree_certificate',
+          fileName: _degreeCertificateName!,
+          bytes: _degreeCertificateBytes!,
+        );
+        final cnicPath = await AuthService.uploadDoctorDocument(
+          doctorId: user.id,
+          docType: 'cnic_document',
+          fileName: _cnicFileName!,
+          bytes: _cnicFileBytes!,
+        );
+        String? specializationPath;
+        if (_hasSpecialization) {
+          specializationPath = await AuthService.uploadDoctorDocument(
+            doctorId: user.id,
+            docType: 'specialization_certificate',
+            fileName: _specializationCertificateName!,
+            bytes: _specializationCertificateBytes!,
+          );
+        }
+        await AuthService.upsertDoctorVerificationRecord(
+          doctorId: user.id,
+          email: user.email,
+          cnic: _cnicController.text.trim(),
+          phone: _phoneController.text.trim(),
+          gender: _selectedGender ?? '',
+          medicalLicenseFile: medicalPath,
+          degreeCertificateFile: degreePath,
+          cnicDocumentFile: cnicPath,
+          hasSpecialization: _hasSpecialization,
+          specializationCertificateFile: specializationPath,
+          status: 'pending',
+        );
+      }
 
       if (!mounted) return;
 
@@ -112,6 +202,13 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
               'Account created. Check your email to confirm, then sign in as Doctor.',
             ),
             backgroundColor: Color(0xFF059669),
+          ),
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'If email confirmation is required, document upload happens after first authenticated login.',
+            ),
           ),
         );
         Navigator.pushAndRemoveUntil(
@@ -255,17 +352,15 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _phoneController,
-                  keyboardType: TextInputType.phone,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
                   decoration: const InputDecoration(
-                    hintText: 'Enter your phone number',
+                    hintText: 'Enter your phone number (digits only)',
                     prefixIcon: Icon(Icons.phone_rounded),
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter your phone number';
-                    }
-                    return null;
-                  },
+                  validator: validatePhoneDigitsOnly,
                 ),
                 const SizedBox(height: 20),
 
@@ -404,7 +499,10 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
                   title: 'Medical License Certificate',
                   subtitle: 'Upload your valid medical license',
                   fileName: _medicalLicenseName,
-                  onTap: () => _pickFile((name) => _medicalLicenseName = name),
+                  onTap: () => _pickFile(
+                    onNamePicked: (name) => _medicalLicenseName = name,
+                    onBytesPicked: (bytes) => _medicalLicenseBytes = bytes,
+                  ),
                 ),
                 const SizedBox(height: 12),
 
@@ -414,8 +512,10 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
                   title: 'Degree Certificate',
                   subtitle: 'Upload your medical degree',
                   fileName: _degreeCertificateName,
-                  onTap: () =>
-                      _pickFile((name) => _degreeCertificateName = name),
+                  onTap: () => _pickFile(
+                    onNamePicked: (name) => _degreeCertificateName = name,
+                    onBytesPicked: (bytes) => _degreeCertificateBytes = bytes,
+                  ),
                 ),
                 const SizedBox(height: 12),
 
@@ -425,7 +525,10 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
                   title: 'CNIC (Identity Proof)',
                   subtitle: 'Upload your national identity card',
                   fileName: _cnicFileName,
-                  onTap: () => _pickFile((name) => _cnicFileName = name),
+                  onTap: () => _pickFile(
+                    onNamePicked: (name) => _cnicFileName = name,
+                    onBytesPicked: (bytes) => _cnicFileBytes = bytes,
+                  ),
                 ),
                 const SizedBox(height: 20),
 
@@ -437,6 +540,7 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
                       _hasSpecialization = value ?? false;
                       if (!_hasSpecialization) {
                         _specializationCertificateName = null;
+                        _specializationCertificateBytes = null;
                       }
                     });
                   },
@@ -461,7 +565,10 @@ class _DoctorSignupScreenState extends State<DoctorSignupScreen> {
                     subtitle: 'Upload your specialization certificate',
                     fileName: _specializationCertificateName,
                     onTap: () => _pickFile(
-                      (name) => _specializationCertificateName = name,
+                      onNamePicked: (name) =>
+                          _specializationCertificateName = name,
+                      onBytesPicked: (bytes) =>
+                          _specializationCertificateBytes = bytes,
                     ),
                   ),
                 ],

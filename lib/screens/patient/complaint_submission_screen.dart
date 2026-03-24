@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import '../../services/complaint_attachment_service.dart';
 import '../../services/patient_data_service.dart';
+import '../../utils/complaint_attachment_pick.dart';
 
 class ComplaintSubmissionScreen extends StatefulWidget {
   const ComplaintSubmissionScreen({super.key});
@@ -14,7 +18,9 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
   final _descriptionController = TextEditingController();
   String? _selectedCategory;
   String? _selectedDoctor;
-  String? _selectedFile;
+  /// Picked locally; uploaded to Storage only when the user taps Submit.
+  Uint8List? _pendingAttachmentBytes;
+  String? _pendingAttachmentName;
 
   final List<String> _categories = [
     'Doctor behavior',
@@ -68,6 +74,31 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
 
       setState(() => _submitting = true);
       try {
+        String? attachmentUrl;
+        if (_pendingAttachmentBytes != null) {
+          try {
+            attachmentUrl = await ComplaintAttachmentService.upload(
+              _pendingAttachmentBytes!,
+              originalFileName: _pendingAttachmentName,
+            );
+          } catch (e) {
+            if (mounted) {
+              final msg = e.toString();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    msg.contains('Bucket') || msg.contains('bucket')
+                        ? 'Storage not set up. Run docs/SUPABASE_COMPLAINT_ATTACHMENTS_STORAGE.sql in Supabase.'
+                        : 'Could not upload attachment: $e',
+                  ),
+                  backgroundColor: const Color(0xFFEF4444),
+                ),
+              );
+            }
+            return;
+          }
+        }
+
         final selectedDoctor = _doctors.firstWhere(
           (d) => d['full_name'] == _selectedDoctor,
           orElse: () => {},
@@ -76,12 +107,23 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
           category: _selectedCategory!,
           description: _descriptionController.text.trim(),
           doctorId: selectedDoctor['id']?.toString(),
-          attachmentPath: _selectedFile,
+          attachmentPath: attachmentUrl,
         );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Could not submit complaint: $e'),
+              backgroundColor: const Color(0xFFEF4444),
+            ),
+          );
+        }
+        return;
       } finally {
         if (mounted) setState(() => _submitting = false);
       }
 
+      if (!mounted) return;
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -134,16 +176,20 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
     }
   }
 
-  void _pickFile() {
+  Future<void> _pickAttachment() async {
+    final picked = await pickComplaintImageBytes(context);
+    if (picked == null || !mounted) return;
     setState(() {
-      _selectedFile = 'screenshot_${DateTime.now().millisecondsSinceEpoch}.png';
+      _pendingAttachmentBytes = picked.bytes;
+      _pendingAttachmentName = picked.name;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('File selected successfully'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+  }
+
+  void _clearAttachment() {
+    setState(() {
+      _pendingAttachmentBytes = null;
+      _pendingAttachmentName = null;
+    });
   }
 
   @override
@@ -324,52 +370,62 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(wp(3)),
                   side: BorderSide(
-                    color: _selectedFile != null
+                    color: _pendingAttachmentBytes != null
                         ? const Color(0xFF059669)
                         : const Color(0xFFE2E8F0),
-                    width: _selectedFile != null ? 2 : 1,
+                    width: _pendingAttachmentBytes != null ? 2 : 1,
                   ),
                 ),
                 child: InkWell(
-                  onTap: _pickFile,
+                  onTap: _submitting ? null : _pickAttachment,
                   borderRadius: BorderRadius.circular(wp(3)),
                   child: Padding(
                     padding: EdgeInsets.all(wp(4)),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: EdgeInsets.all(wp(3)),
-                          decoration: BoxDecoration(
-                            color: _selectedFile != null
-                                ? const Color(0xFFDCFDF7)
-                                : const Color(0xFFF1F3F7),
+                        if (_pendingAttachmentBytes != null)
+                          ClipRRect(
                             borderRadius: BorderRadius.circular(wp(2)),
+                            child: Image.memory(
+                              _pendingAttachmentBytes!,
+                              width: wp(14),
+                              height: wp(14),
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        else
+                          Container(
+                            padding: EdgeInsets.all(wp(3)),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F3F7),
+                              borderRadius: BorderRadius.circular(wp(2)),
+                            ),
+                            child: Icon(
+                              Icons.image_rounded,
+                              size: wp(6),
+                              color: const Color(0xFF718096),
+                            ),
                           ),
-                          child: Icon(
-                            Icons.image_rounded,
-                            size: wp(6),
-                            color: _selectedFile != null
-                                ? const Color(0xFF059669)
-                                : const Color(0xFF718096),
-                          ),
-                        ),
                         SizedBox(width: wp(4)),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _selectedFile ?? 'Upload screenshot or photo',
+                                _pendingAttachmentBytes == null
+                                    ? 'Tap to choose screenshot or photo'
+                                    : 'Photo selected (uploads when you submit)',
                                 style: TextStyle(
                                   fontSize: wp(3.8),
                                   fontWeight: FontWeight.w500,
                                   color: const Color(0xFF2C3E50),
                                 ),
                               ),
-                              if (_selectedFile != null) ...[
+                              if (_pendingAttachmentName != null) ...[
                                 SizedBox(height: hp(0.5)),
                                 Text(
-                                  _selectedFile!,
+                                  _pendingAttachmentName!,
                                   style: TextStyle(
                                     fontSize: wp(3),
                                     color: const Color(0xFF059669),
@@ -380,15 +436,19 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
                             ],
                           ),
                         ),
-                        Icon(
-                          _selectedFile != null
-                              ? Icons.check_circle_rounded
-                              : Icons.upload_file_rounded,
-                          color: _selectedFile != null
-                              ? const Color(0xFF059669)
-                              : const Color(0xFF718096),
-                          size: wp(5),
-                        ),
+                        if (_pendingAttachmentBytes != null)
+                          IconButton(
+                            tooltip: 'Remove',
+                            icon: const Icon(Icons.close_rounded),
+                            color: const Color(0xFF718096),
+                            onPressed: _submitting ? null : _clearAttachment,
+                          )
+                        else
+                          Icon(
+                            Icons.upload_file_rounded,
+                            color: const Color(0xFF718096),
+                            size: wp(5),
+                          ),
                       ],
                     ),
                   ),

@@ -4,6 +4,7 @@ import 'doctor_notification_screen.dart';
 import 'doctor_schedule_management_screen.dart';
 import 'doctor_chat_screen.dart';
 import 'doctor_view_appointments.dart';
+import 'doctor_my_complaints_screen.dart';
 import '../../services/doctor_data_service.dart';
 
 class DoctorHomeScreen extends StatefulWidget {
@@ -74,6 +75,20 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
         backgroundColor: Colors.white,
         elevation: 1,
         surfaceTintColor: Colors.transparent,
+        actions: [
+          IconButton(
+            tooltip: 'Profile',
+            icon: const Icon(Icons.person_rounded),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const DoctorProfileScreen(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
@@ -250,6 +265,23 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
           const SizedBox(height: 12),
           _buildQuickActionCard(
             context,
+            icon: Icons.report_problem_rounded,
+            title: 'Complaints',
+            description: 'View complaints filed against you and reply',
+            color: const Color(0xFFFFEDD5),
+            iconColor: const Color(0xFFC2410C),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const DoctorMyComplaintsScreen(),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          _buildQuickActionCard(
+            context,
             icon: Icons.calendar_month_rounded,
             title: 'View Appointments',
             description: 'Check your scheduled consultations',
@@ -277,23 +309,6 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
                 context,
                 MaterialPageRoute(
                   builder: (context) => const DoctorScheduleManagementScreen(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _buildQuickActionCard(
-            context,
-            icon: Icons.person_rounded,
-            title: 'View Profile',
-            description: 'Manage your professional profile',
-            color: const Color(0xFFF3E8FF),
-            iconColor: const Color(0xFF7C3AED),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const DoctorProfileScreen(),
                 ),
               );
             },
