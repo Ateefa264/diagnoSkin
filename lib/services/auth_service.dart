@@ -58,7 +58,7 @@ class AuthService {
     final meta = user?.userMetadata;
     if (meta == null) return null;
     final r = meta[SupabaseConfig.metaRole];
-    if (r is String) return r;
+    if (r is String) return r.trim().toLowerCase();
     return null;
   }
 
@@ -115,15 +115,17 @@ class AuthService {
           .maybeSingle();
       final dbRole = existing?['role'];
       if (dbRole is String && dbRole.isNotEmpty) {
-        existingRole = dbRole;
+        existingRole = dbRole.trim().toLowerCase();
       }
     } catch (e) {
       if (!_isMissingTableError(e)) rethrow;
     }
-    final resolvedRole = existingRole ??
+    final resolvedRole = (existingRole ??
         ((roleFromMeta != null && roleFromMeta.isNotEmpty)
             ? roleFromMeta
-            : SupabaseConfig.rolePatient);
+            : SupabaseConfig.rolePatient))
+        .trim()
+        .toLowerCase();
 
     final payload = <String, dynamic>{
       'id': user.id,
@@ -151,7 +153,9 @@ class AuthService {
           .eq('id', user.id)
           .maybeSingle();
       final role = row?['role'];
-      if (role is String && role.isNotEmpty) return role;
+      if (role is String && role.isNotEmpty) {
+        return role.trim().toLowerCase();
+      }
     } catch (e) {
       if (!_isMissingTableError(e)) rethrow;
     }
