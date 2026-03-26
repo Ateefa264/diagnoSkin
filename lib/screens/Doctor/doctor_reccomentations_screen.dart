@@ -3,6 +3,7 @@ import '../patient/book_appointment_screen.dart';
 import '../patient/doctor_public_profile_screen.dart';
 import '../patient/my_appointments_screen.dart';
 import '../patient/dashboard_screen.dart';
+import '../patient/home_screen.dart';
 import '../patient/ai_scan_screen.dart';
 import '../patient/journal.dart';
 import '../patient/chat_list_screen.dart';
@@ -189,10 +190,10 @@ class _DoctorRecommendationPageState extends State<DoctorRecommendationPage> {
           });
 
           if (index == 0) {
-            // Navigate to Dashboard
+            // Navigate to Home (must include Scaffold/Material + bottom nav)
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const DashboardScreen()),
+              MaterialPageRoute(builder: (context) => const HomeScreen()),
             );
           } else if (index == 1) {
             // Navigate to AI Scan Screen

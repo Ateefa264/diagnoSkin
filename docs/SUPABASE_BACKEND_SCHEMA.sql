@@ -94,6 +94,8 @@ create table if not exists public.appointments (
   doctor_name text,
   specialty text,
   appointment_date timestamptz not null,
+  appointment_start_at timestamptz,
+  appointment_end_at timestamptz,
   appointment_time text,
   type text,
   notes text,
@@ -108,6 +110,8 @@ alter table public.appointments add column if not exists patient_name text;
 alter table public.appointments add column if not exists patient_email text;
 alter table public.appointments add column if not exists notes text;
 alter table public.appointments add column if not exists rating_comment text;
+alter table public.appointments add column if not exists appointment_start_at timestamptz;
+alter table public.appointments add column if not exists appointment_end_at timestamptz;
 
 -- Recommendations
 create table if not exists public.recommendations (
@@ -246,6 +250,20 @@ create table if not exists public.doctor_notifications (
   created_at timestamptz not null default now()
 );
 
+-- Call sessions (voice/video), gated by appointment time window
+create table if not exists public.call_sessions (
+  id uuid primary key default gen_random_uuid(),
+  appointment_id uuid not null references public.appointments(id) on delete cascade,
+  patient_id uuid not null references auth.users(id) on delete cascade,
+  doctor_id uuid not null references auth.users(id) on delete cascade,
+  call_type text not null check (call_type in ('voice', 'video')),
+  status text not null default 'active' check (status in ('active', 'ended', 'cancelled')),
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Enable RLS
 alter table public.profiles enable row level security;
 alter table public.doctor_verifications enable row level security;
@@ -262,6 +280,7 @@ alter table public.doctor_availability enable row level security;
 alter table public.chat_threads enable row level security;
 alter table public.chat_messages enable row level security;
 alter table public.doctor_notifications enable row level security;
+alter table public.call_sessions enable row level security;
 
 -- Drop existing policies (idempotent)
 drop policy if exists "profiles_select_own" on public.profiles;
@@ -323,6 +342,10 @@ drop policy if exists "chat_messages_insert_member" on public.chat_messages;
 drop policy if exists "doctor_notifications_select_own" on public.doctor_notifications;
 drop policy if exists "doctor_notifications_insert_authenticated" on public.doctor_notifications;
 drop policy if exists "doctor_notifications_update_own" on public.doctor_notifications;
+
+drop policy if exists "call_sessions_select_participants" on public.call_sessions;
+drop policy if exists "call_sessions_insert_participants" on public.call_sessions;
+drop policy if exists "call_sessions_update_participants" on public.call_sessions;
 
 -- Profiles policies
 create policy "profiles_select_own"
@@ -625,12 +648,28 @@ using (auth.uid() = patient_id or auth.uid() = doctor_id);
 
 create policy "chat_threads_insert_member"
 on public.chat_threads for insert
-with check (auth.uid() = patient_id or auth.uid() = doctor_id);
+with check (
+  (auth.uid() = patient_id or auth.uid() = doctor_id)
+  and exists (
+    select 1
+    from public.appointments a
+    where a.patient_id = chat_threads.patient_id
+      and a.doctor_id = chat_threads.doctor_id
+  )
+);
 
 create policy "chat_threads_update_member"
 on public.chat_threads for update
 using (auth.uid() = patient_id or auth.uid() = doctor_id)
-with check (auth.uid() = patient_id or auth.uid() = doctor_id);
+with check (
+  (auth.uid() = patient_id or auth.uid() = doctor_id)
+  and exists (
+    select 1
+    from public.appointments a
+    where a.patient_id = chat_threads.patient_id
+      and a.doctor_id = chat_threads.doctor_id
+  )
+);
 
 -- Chat message policies
 create policy "chat_messages_select_member"
@@ -651,6 +690,12 @@ with check (
     select 1 from public.chat_threads t
     where t.id = chat_messages.thread_id
       and (t.patient_id = auth.uid() or t.doctor_id = auth.uid())
+      and exists (
+        select 1
+        from public.appointments a
+        where a.patient_id = t.patient_id
+          and a.doctor_id = t.doctor_id
+      )
   )
 );
 
@@ -667,6 +712,125 @@ create policy "doctor_notifications_update_own"
 on public.doctor_notifications for update
 using (auth.uid() = doctor_id)
 with check (auth.uid() = doctor_id);
+
+-- Call session policies
+create policy "call_sessions_select_participants"
+on public.call_sessions for select
+using (
+  exists (
+    select 1
+    from public.appointments a
+    where a.id = call_sessions.appointment_id
+      and (a.patient_id = auth.uid() or a.doctor_id = auth.uid())
+  )
+);
+
+create policy "call_sessions_insert_participants"
+on public.call_sessions for insert
+with check (
+  exists (
+    select 1
+    from public.appointments a
+    where a.id = call_sessions.appointment_id
+      and (a.patient_id = auth.uid() or a.doctor_id = auth.uid())
+  )
+);
+
+create policy "call_sessions_update_participants"
+on public.call_sessions for update
+using (
+  exists (
+    select 1
+    from public.appointments a
+    where a.id = call_sessions.appointment_id
+      and (a.patient_id = auth.uid() or a.doctor_id = auth.uid())
+  )
+)
+with check (
+  exists (
+    select 1
+    from public.appointments a
+    where a.id = call_sessions.appointment_id
+      and (a.patient_id = auth.uid() or a.doctor_id = auth.uid())
+  )
+);
+
+-- RPC: start/join a call, enforced by appointment time window
+create or replace function public.request_call_session(
+  p_appointment_id uuid,
+  p_call_type text
+)
+returns jsonb
+language plpgsql
+as $$
+declare
+  appt public.appointments%rowtype;
+  caller uuid := auth.uid();
+  start_ts timestamptz;
+  end_ts timestamptz;
+  sess public.call_sessions%rowtype;
+  now_ts timestamptz := now();
+begin
+  select * into appt from public.appointments where id = p_appointment_id;
+  if appt.id is null then
+    return jsonb_build_object('allowed', false, 'reason', 'Appointment not found');
+  end if;
+
+  if caller is null then
+    return jsonb_build_object('allowed', false, 'reason', 'Not authenticated');
+  end if;
+
+  if appt.doctor_id is null then
+    return jsonb_build_object('allowed', false, 'reason', 'Appointment missing doctor');
+  end if;
+
+  if caller != appt.patient_id and caller != appt.doctor_id then
+    return jsonb_build_object('allowed', false, 'reason', 'Not authorized for this appointment');
+  end if;
+
+  start_ts := appt.appointment_start_at;
+  end_ts := appt.appointment_end_at;
+  if start_ts is null or end_ts is null then
+    return jsonb_build_object('allowed', false, 'reason', 'Appointment time window not configured');
+  end if;
+
+  if now_ts < start_ts or now_ts > end_ts then
+    return jsonb_build_object('allowed', false, 'reason', 'Outside appointment window');
+  end if;
+
+  select * into sess
+  from public.call_sessions
+  where appointment_id = p_appointment_id
+    and call_type = p_call_type
+    and status = 'active'
+  limit 1;
+
+  if sess.id is not null then
+    return jsonb_build_object('allowed', true, 'session_id', sess.id);
+  end if;
+
+  insert into public.call_sessions (appointment_id, patient_id, doctor_id, call_type, status, started_at)
+  values (p_appointment_id, appt.patient_id, appt.doctor_id, p_call_type, 'active', now_ts)
+  returning * into sess;
+
+  return jsonb_build_object('allowed', true, 'session_id', sess.id);
+end;
+$$;
+
+create or replace function public.end_call_session(
+  p_session_id uuid
+)
+returns void
+language plpgsql
+as $$
+begin
+  update public.call_sessions
+  set status = 'ended',
+      ended_at = now(),
+      updated_at = now()
+  where id = p_session_id;
+end;
+$$;
 
 -- Helpful starter data for recommendations
 insert into public.recommendations (patient_id, title, subtitle, icon, priority)

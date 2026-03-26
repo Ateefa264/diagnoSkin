@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../services/patient_data_service.dart';
+import '../../services/call_service.dart';
+import 'video_call.dart';
+import 'chat_list_screen.dart' show CallScreen;
 
 class MyAppointmentsPage extends StatefulWidget {
   const MyAppointmentsPage({super.key});
@@ -12,6 +15,81 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
   List<Map<String, dynamic>> appointments = [];
   bool _loading = true;
   String? _error;
+
+  bool _withinAppointmentWindowUtc(Map<String, dynamic> appt) {
+    final start = DateTime.tryParse(appt['appointment_start_at']?.toString() ?? '');
+    final end = DateTime.tryParse(appt['appointment_end_at']?.toString() ?? '');
+    if (start == null || end == null) return false;
+    final nowUtc = DateTime.now().toUtc();
+    return !nowUtc.isBefore(start) && !nowUtc.isAfter(end);
+  }
+
+  Future<void> _tryStartCall({
+    required String appointmentId,
+    required String callType, // 'voice' | 'video'
+    required String counterpartyName,
+    required bool isVideo,
+    required bool canCallNow,
+  }) async {
+    if (!canCallNow) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'You can call only during the appointment time window.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final res = await CallService.requestCallSession(
+      appointmentId: appointmentId,
+      callType: callType,
+    );
+
+    final allowed = res['allowed'] == true;
+    if (!allowed) {
+      final reason = res['reason']?.toString() ?? 'Cannot start call';
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(reason)),
+      );
+      return;
+    }
+
+    final sessionId = res['session_id']?.toString() ?? '';
+    if (sessionId.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Call session not returned by backend')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    if (isVideo) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VideoCallPage(
+            counterpartyName: counterpartyName,
+            sessionId: sessionId,
+          ),
+        ),
+      );
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CallScreen(
+            counterpartyName: counterpartyName,
+            sessionId: sessionId,
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -260,6 +338,9 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                 itemCount: appointments.length,
                 itemBuilder: (context, index) {
                   final appt = appointments[index];
+                  final appointmentId = appt['id']?.toString() ?? '';
+                  final doctorName = (appt['doctor_name'] ?? appt['name'] ?? '').toString();
+                  final canCall = _withinAppointmentWindowUtc(appt);
 
                   final remark = appt['status'] == 'Completed' &&
                           _hasSavedRating(appt)
@@ -324,9 +405,13 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                     color: Colors.grey,
                                   ),
                                   const SizedBox(width: 4),
-                                  Text(
-                                    "${appt["date"] ?? appt["appointment_date"]} • ${appt["time"] ?? appt["appointment_time"]}",
-                                    style: const TextStyle(color: Colors.grey),
+                                  Expanded(
+                                    child: Text(
+                                      "${appt["date"] ?? appt["appointment_date"]} • ${appt["time"] ?? appt["appointment_time"]}",
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.grey),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -339,9 +424,13 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                     color: Colors.grey,
                                   ),
                                   const SizedBox(width: 4),
-                                  Text(
-                                    (appt["type"] ?? '').toString(),
-                                    style: const TextStyle(color: Colors.grey),
+                                  Expanded(
+                                    child: Text(
+                                      (appt["type"] ?? '').toString(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.grey),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -427,6 +516,65 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                         ),
                       ],
                     ),
+                        if (appointmentId.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                  foregroundColor: const Color(0xFF4A56E2),
+                                  side: const BorderSide(color: Color(0xFF4A56E2)),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: canCall
+                                    ? () => _tryStartCall(
+                                          appointmentId: appointmentId,
+                                          callType: 'voice',
+                                          counterpartyName: doctorName,
+                                          isVideo: false,
+                                          canCallNow: canCall,
+                                        )
+                                    : () => _tryStartCall(
+                                          appointmentId: appointmentId,
+                                          callType: 'voice',
+                                          counterpartyName: doctorName,
+                                          isVideo: false,
+                                          canCallNow: canCall,
+                                        ),
+                                icon: const Icon(Icons.call_outlined, size: 16),
+                                label: const Text('Voice'),
+                              ),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                  foregroundColor: Colors.green,
+                                  side: const BorderSide(color: Colors.green),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: canCall
+                                    ? () => _tryStartCall(
+                                          appointmentId: appointmentId,
+                                          callType: 'video',
+                                          counterpartyName: doctorName,
+                                          isVideo: true,
+                                          canCallNow: canCall,
+                                        )
+                                    : () => _tryStartCall(
+                                          appointmentId: appointmentId,
+                                          callType: 'video',
+                                          counterpartyName: doctorName,
+                                          isVideo: true,
+                                          canCallNow: canCall,
+                                        ),
+                                icon: const Icon(Icons.videocam_outlined, size: 16),
+                                label: const Text('Video'),
+                              ),
+                            ],
+                          ),
+                        ],
                         if (remark != null) ...[
                           const SizedBox(height: 12),
                           Row(

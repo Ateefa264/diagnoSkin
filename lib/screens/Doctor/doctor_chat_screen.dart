@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../services/doctor_data_service.dart';
 
 class DoctorChatScreen extends StatefulWidget {
@@ -12,6 +13,18 @@ class _DoctorChatScreenState extends State<DoctorChatScreen> {
   List<Map<String, dynamic>> chats = [];
   bool _loading = true;
   String? _error;
+
+  String _formatThreadTime(dynamic raw) {
+    if (raw == null) return '';
+    final parsed = DateTime.tryParse(raw.toString());
+    if (parsed == null) return '';
+    final dt = parsed.toUtc().add(const Duration(hours: 5));
+    final now = DateTime.now();
+    final nowPkt = now.toUtc().add(const Duration(hours: 5));
+    final isToday =
+        dt.year == nowPkt.year && dt.month == nowPkt.month && dt.day == nowPkt.day;
+    return isToday ? DateFormat('h:mm a').format(dt) : DateFormat('EEE').format(dt);
+  }
 
   @override
   void initState() {
@@ -99,7 +112,9 @@ class _DoctorChatScreenState extends State<DoctorChatScreen> {
                               style: TextStyle(fontSize: wp(3.5)),
                             ),
                             trailing: Text(
-                              (chat['updated_at'] ?? '').toString().split('T').first,
+                              _formatThreadTime(
+                                chat['last_message_at'] ?? chat['updated_at'],
+                              ),
                               style: TextStyle(fontSize: wp(3)),
                             ),
                           ),
@@ -127,6 +142,14 @@ class _DoctorChatDetailScreenState extends State<DoctorChatDetailScreen> {
   final _controller = TextEditingController();
   List<Map<String, dynamic>> _messages = [];
   bool _loading = true;
+
+  String _formatMessageTime(dynamic raw) {
+    if (raw == null) return '';
+    final parsed = DateTime.tryParse(raw.toString());
+    if (parsed == null) return '';
+    final dt = parsed.toUtc().add(const Duration(hours: 5));
+    return DateFormat('EEE, d MMM • h:mm a').format(dt);
+  }
 
   @override
   void initState() {
@@ -167,6 +190,7 @@ class _DoctorChatDetailScreenState extends State<DoctorChatDetailScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : ListView.builder(
+                    reverse: true,
                     padding: const EdgeInsets.all(12),
                     itemCount: _messages.length,
                     itemBuilder: (_, i) {
@@ -181,7 +205,21 @@ class _DoctorChatDetailScreenState extends State<DoctorChatDetailScreen> {
                             color: isDoctor ? const Color(0xFFDCFDF7) : const Color(0xFFE6E9F4),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text((m['message'] ?? '').toString()),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text((m['message'] ?? '').toString()),
+                              const SizedBox(height: 4),
+                              Text(
+                                _formatMessageTime(m['created_at']),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: isDoctor ? Colors.black54 : Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },

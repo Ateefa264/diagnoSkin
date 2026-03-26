@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import '../../services/call_service.dart';
 
 class VideoCallPage extends StatefulWidget {
-  final String doctorName;
-  const VideoCallPage({super.key, required this.doctorName});
+  final String counterpartyName;
+  final String sessionId;
+  const VideoCallPage({
+    super.key,
+    required this.counterpartyName,
+    required this.sessionId,
+  });
 
   @override
   State<VideoCallPage> createState() => _VideoCallPageState();
@@ -46,7 +52,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
                   child: _circleButton(Icons.arrow_back),
                 ),
                 Text(
-                  "Calling ${widget.doctorName}",
+                  "Calling ${widget.counterpartyName}",
                   style: const TextStyle(color: Colors.white, fontSize: 15),
                 ),
                 GestureDetector(
@@ -84,7 +90,7 @@ class _VideoCallPageState extends State<VideoCallPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.doctorName,
+                        widget.counterpartyName,
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           color: Colors.black87,
@@ -193,7 +199,11 @@ class _VideoCallPageState extends State<VideoCallPage> {
 
   Widget _endCallButton() {
     return GestureDetector(
-      onTap: () => Navigator.of(context).pop(),
+      onTap: () async {
+        await CallService.endCallSession(sessionId: widget.sessionId);
+        if (!mounted) return;
+        Navigator.of(context).pop();
+      },
       child: Container(
         width: 65,
         height: 65,

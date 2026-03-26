@@ -190,14 +190,80 @@ class DoctorDataService {
 
   static Future<List<Map<String, dynamic>>> fetchChatThreads() async {
     try {
+      await _ensureDoctorChatThreadsFromAppointments();
       final rows = await _client
           .from('chat_threads')
           .select()
           .eq('doctor_id', _uid)
           .order('updated_at', ascending: false);
-      return List<Map<String, dynamic>>.from(rows);
+      final threads = List<Map<String, dynamic>>.from(rows);
+      if (threads.isEmpty) return threads;
+
+      final threadIds = threads
+          .map((e) => e['id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toList();
+      if (threadIds.isEmpty) return threads;
+
+      final messageRows = await _client
+          .from('chat_messages')
+          .select('thread_id, created_at')
+          .inFilter('thread_id', threadIds)
+          .order('created_at', ascending: false);
+
+      final latestByThread = <String, String>{};
+      for (final m in List<Map<String, dynamic>>.from(messageRows)) {
+        final tid = m['thread_id']?.toString() ?? '';
+        final createdAt = m['created_at']?.toString() ?? '';
+        if (tid.isEmpty || createdAt.isEmpty) continue;
+        latestByThread.putIfAbsent(tid, () => createdAt);
+      }
+
+      final enriched = threads.map((t) {
+        final id = t['id']?.toString() ?? '';
+        final latest = latestByThread[id];
+        if (latest == null) return t;
+        return {...t, 'last_message_at': latest};
+      }).toList();
+
+      enriched.sort((a, b) {
+        final aRaw = (a['last_message_at'] ?? a['updated_at'] ?? '').toString();
+        final bRaw = (b['last_message_at'] ?? b['updated_at'] ?? '').toString();
+        final aDt = DateTime.tryParse(aRaw);
+        final bDt = DateTime.tryParse(bRaw);
+        if (aDt == null && bDt == null) return 0;
+        if (aDt == null) return 1;
+        if (bDt == null) return -1;
+        return bDt.compareTo(aDt);
+      });
+
+      return enriched;
     } catch (e) {
       if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<void> _ensureDoctorChatThreadsFromAppointments() async {
+    try {
+      final rows = await _client
+          .from('appointments')
+          .select('patient_id, patient_name, doctor_name')
+          .eq('doctor_id', _uid)
+          .not('patient_id', 'is', null);
+      final data = List<Map<String, dynamic>>.from(rows);
+      for (final r in data) {
+        final patientId = r['patient_id']?.toString();
+        if (patientId == null || patientId.isEmpty) continue;
+        await _client.from('chat_threads').upsert({
+          'patient_id': patientId,
+          'doctor_id': _uid,
+          'patient_name': (r['patient_name'] ?? '').toString(),
+          'doctor_name': (r['doctor_name'] ?? '').toString(),
+        }, onConflict: 'patient_id,doctor_id');
+      }
+    } catch (e) {
+      if (_isMissingTableError(e)) return;
       rethrow;
     }
   }
@@ -208,7 +274,7 @@ class DoctorDataService {
           .from('chat_messages')
           .select()
           .eq('thread_id', threadId)
-          .order('created_at');
+          .order('created_at', ascending: false);
       return List<Map<String, dynamic>>.from(rows);
     } catch (e) {
       if (_isMissingTableError(e)) return [];
@@ -419,7 +485,7 @@ class DoctorDataService {
       });
       await _client.from('chat_threads').update({
         'last_message': message.trim(),
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       }).eq('id', threadId).eq('doctor_id', _uid);
     } catch (e) {
       if (_isMissingTableError(e)) return;

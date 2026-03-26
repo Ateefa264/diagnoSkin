@@ -8,6 +8,7 @@ import 'journal.dart';
 import 'book_appointment_screen.dart';
 import 'chat_list_screen.dart';
 import '../Doctor/doctor_reccomentations_screen.dart';
+import 'home_screen.dart';
 
 class AIScanScreen extends StatefulWidget {
   const AIScanScreen({super.key});
@@ -240,10 +241,10 @@ class _AIScanScreenState extends State<AIScanScreen> {
         currentIndex: _selectedIndex,
         onTap: (index) {
           if (index == 0) {
-            // Navigate to Dashboard
+            // Navigate to Home (must include Scaffold/Material + bottom nav)
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const DashboardScreen()),
+              MaterialPageRoute(builder: (context) => const HomeScreen()),
             );
           }
           if (index == 1) {
@@ -252,15 +253,6 @@ class _AIScanScreenState extends State<AIScanScreen> {
               context,
               MaterialPageRoute(builder: (context) => const AIScanScreen()),
             );
-            if (index == 0) {
-              // Navigate to Dashboard
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const DashboardScreen(),
-                ),
-              );
-            }
           } else if (index == 2) {
             Navigator.push(
               context,

@@ -29,6 +29,67 @@ class PatientDataService {
     return '$y-$m-$d';
   }
 
+  /// Parses a 12-hour time label like `9:00 AM` / `12:30 PM` into 24h components.
+  /// Returns `null` if parsing fails.
+  static Map<String, int>? _parse12hTimeLabelTo24hParts(String timeLabel) {
+    final m = RegExp(r'(\d{1,2}):(\d{2})\s*(AM|PM)',
+            caseSensitive: false)
+        .firstMatch(timeLabel.trim());
+    if (m == null) return null;
+
+    final hour12 = int.tryParse(m.group(1) ?? '');
+    final minute = int.tryParse(m.group(2) ?? '');
+    final period = (m.group(3) ?? '').toUpperCase();
+    if (hour12 == null || minute == null || period.isEmpty) return null;
+
+    final hour24 = period == 'AM' ? (hour12 % 12) : (hour12 % 12) + 12;
+    return {'hour': hour24, 'minute': minute};
+  }
+
+  static Map<String, DateTime> _appointmentTimeRangeToTimestamps({
+    required DateTime baseLocalDate,
+    required String appointmentTimeRange,
+  }) {
+    final parts = appointmentTimeRange.split(' - ');
+    if (parts.length != 2) {
+      // Fallback for unexpected formatting.
+      final fallback = appointmentTimeRange.split(RegExp(r'\s*-\s*'));
+      if (fallback.length < 2) {
+        throw FormatException('Invalid appointment time range: $appointmentTimeRange');
+      }
+      return _appointmentTimeRangeToTimestamps(
+        baseLocalDate: baseLocalDate,
+        appointmentTimeRange: '${fallback[0].trim()} - ${fallback[1].trim()}',
+      );
+    }
+
+    final startLabel = parts[0].trim();
+    final endLabel = parts[1].trim();
+
+    final startParts = _parse12hTimeLabelTo24hParts(startLabel);
+    final endParts = _parse12hTimeLabelTo24hParts(endLabel);
+    if (startParts == null || endParts == null) {
+      throw FormatException('Invalid appointment time labels: $startLabel - $endLabel');
+    }
+
+    final startAt = DateTime(
+      baseLocalDate.year,
+      baseLocalDate.month,
+      baseLocalDate.day,
+      startParts['hour']!,
+      startParts['minute']!,
+    );
+    final endAt = DateTime(
+      baseLocalDate.year,
+      baseLocalDate.month,
+      baseLocalDate.day,
+      endParts['hour']!,
+      endParts['minute']!,
+    );
+
+    return {'startAt': startAt, 'endAt': endAt};
+  }
+
   static bool _isDoctorRole(dynamic role) {
     return role != null &&
         role.toString().trim().toLowerCase() == 'doctor';
@@ -567,14 +628,126 @@ class PatientDataService {
 
   static Future<List<Map<String, dynamic>>> fetchChats() async {
     try {
-      final data = await _client
-          .from('chats')
+      return fetchChatThreads();
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<void> _ensurePatientChatThreadsFromAppointments() async {
+    try {
+      final rows = await _client
+          .from('appointments')
+          .select('doctor_id, doctor_name, patient_name')
+          .eq('patient_id', _uid)
+          .not('doctor_id', 'is', null);
+      final data = List<Map<String, dynamic>>.from(rows);
+      for (final r in data) {
+        final doctorId = r['doctor_id']?.toString();
+        if (doctorId == null || doctorId.isEmpty) continue;
+        await _client.from('chat_threads').upsert({
+          'patient_id': _uid,
+          'doctor_id': doctorId,
+          'patient_name': (r['patient_name'] ?? '').toString(),
+          'doctor_name': (r['doctor_name'] ?? '').toString(),
+        }, onConflict: 'patient_id,doctor_id');
+      }
+    } catch (e) {
+      if (_isMissingTableError(e)) return;
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchChatThreads() async {
+    try {
+      await _ensurePatientChatThreadsFromAppointments();
+      final rows = await _client
+          .from('chat_threads')
           .select()
           .eq('patient_id', _uid)
           .order('updated_at', ascending: false);
-      return List<Map<String, dynamic>>.from(data);
+      final threads = List<Map<String, dynamic>>.from(rows);
+      if (threads.isEmpty) return threads;
+
+      final threadIds = threads
+          .map((e) => e['id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toList();
+      if (threadIds.isEmpty) return threads;
+
+      final messageRows = await _client
+          .from('chat_messages')
+          .select('thread_id, created_at')
+          .inFilter('thread_id', threadIds)
+          .order('created_at', ascending: false);
+
+      final latestByThread = <String, String>{};
+      for (final m in List<Map<String, dynamic>>.from(messageRows)) {
+        final tid = m['thread_id']?.toString() ?? '';
+        final createdAt = m['created_at']?.toString() ?? '';
+        if (tid.isEmpty || createdAt.isEmpty) continue;
+        latestByThread.putIfAbsent(tid, () => createdAt);
+      }
+
+      final enriched = threads.map((t) {
+        final id = t['id']?.toString() ?? '';
+        final latest = latestByThread[id];
+        if (latest == null) return t;
+        return {...t, 'last_message_at': latest};
+      }).toList();
+
+      enriched.sort((a, b) {
+        final aRaw = (a['last_message_at'] ?? a['updated_at'] ?? '').toString();
+        final bRaw = (b['last_message_at'] ?? b['updated_at'] ?? '').toString();
+        final aDt = DateTime.tryParse(aRaw);
+        final bDt = DateTime.tryParse(bRaw);
+        if (aDt == null && bDt == null) return 0;
+        if (aDt == null) return 1;
+        if (bDt == null) return -1;
+        return bDt.compareTo(aDt);
+      });
+
+      return enriched;
     } catch (e) {
       if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchChatMessages(String threadId) async {
+    try {
+      final rows = await _client
+          .from('chat_messages')
+          .select()
+          .eq('thread_id', threadId)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(rows);
+    } catch (e) {
+      if (_isMissingTableError(e)) return [];
+      rethrow;
+    }
+  }
+
+  static Future<void> sendPatientMessage({
+    required String threadId,
+    required String message,
+  }) async {
+    try {
+      final text = message.trim();
+      if (text.isEmpty) return;
+      await _client.from('chat_messages').insert({
+        'thread_id': threadId,
+        'sender_id': _uid,
+        'sender_role': 'patient',
+        'message': text,
+      });
+      await _client.from('chat_threads').update({
+        'last_message': text,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', threadId).eq('patient_id', _uid);
+    } catch (e) {
+      if (_isMissingTableError(e)) return;
       rethrow;
     }
   }
@@ -602,6 +775,18 @@ class PatientDataService {
       final doctorName = (doctorProfile?['full_name'] ?? 'Doctor').toString();
       final specialty = (doctorProfile?['specialization'] ?? '').toString();
 
+      final baseLocalDate = DateTime(
+        appointmentDate.year,
+        appointmentDate.month,
+        appointmentDate.day,
+      );
+      final range = _appointmentTimeRangeToTimestamps(
+        baseLocalDate: baseLocalDate,
+        appointmentTimeRange: appointmentTime,
+      );
+      final appointmentStartAt = range['startAt']!;
+      final appointmentEndAt = range['endAt']!;
+
       final inserted = await _client
           .from('appointments')
           .insert({
@@ -611,7 +796,9 @@ class PatientDataService {
             'doctor_id': doctorId,
             'doctor_name': doctorName,
             'specialty': specialty,
-            'appointment_date': appointmentDate.toIso8601String(),
+            'appointment_date': baseLocalDate.toIso8601String(),
+            'appointment_start_at': appointmentStartAt.toIso8601String(),
+            'appointment_end_at': appointmentEndAt.toIso8601String(),
             'appointment_time': appointmentTime,
             'type': appointmentType,
             'status': 'Upcoming',
@@ -626,7 +813,7 @@ class PatientDataService {
           'doctor_id': doctorId,
           'title': 'New Appointment',
           'message':
-              '$patientName booked $appointmentType on ${appointmentDate.toLocal().toString().split(' ').first} at $appointmentTime.',
+              '$patientName booked $appointmentType on ${baseLocalDate.toLocal().toString().split(' ').first} at $appointmentTime.',
           'type': 'appointment',
           'related_appointment_id': appointmentId,
         });
