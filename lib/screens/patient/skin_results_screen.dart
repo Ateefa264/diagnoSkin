@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+import '../services/skin_classifier.dart';
 
 class SkinResultScreen extends StatelessWidget {
-  const SkinResultScreen({super.key});
+  final SkinResult result;
+  final String imagePath;
+
+  const SkinResultScreen({
+    super.key,
+    required this.result,
+    required this.imagePath,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -10,14 +19,18 @@ class SkinResultScreen extends StatelessWidget {
     final headingSize = size.width * 0.06;
     final cardRadius = size.width * 0.06;
 
-    // Mock data
-    final detectedIssues = ['Acne', 'Dry Skin', 'Redness / Irritation'];
-
-    final summary =
-        "Your uploaded image shows signs of mild acne and redness. These symptoms may be caused by clogged pores, dehydration, or skin sensitivity. Maintaining a proper skincare routine can significantly reduce these conditions.";
-
-    final treatment =
-        "• Use a gentle cleanser twice daily.\n• Apply a niacinamide-based serum to reduce redness.\n• Keep your skin moisturized using a non-comedogenic moisturizer.\n• Use sunscreen daily to prevent pigmentation.";
+    final detectedIssues = [
+      _IssueItem(
+        label: result.l1Label,
+        confidence: result.l1Confidence,
+        subtitle: "Disease Category",
+      ),
+      _IssueItem(
+        label: result.l2Label,
+        confidence: result.l2Confidence,
+        subtitle: "Specific Condition",
+      ),
+    ];
 
     return Scaffold(
       body: SafeArea(
@@ -36,6 +49,7 @@ class SkinResultScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // HEADER
                 Row(
                   children: [
                     IconButton(
@@ -64,8 +78,11 @@ class SkinResultScreen extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.white12,
                     borderRadius: BorderRadius.circular(cardRadius),
-                    image: const DecorationImage(
-                      image: AssetImage('assets/sample_skin.jpg'),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(cardRadius),
+                    child: Image.file(
+                      File(imagePath),
                       fit: BoxFit.cover,
                     ),
                   ),
@@ -89,7 +106,8 @@ class SkinResultScreen extends StatelessWidget {
                     return Container(
                       margin: EdgeInsets.only(bottom: size.height * 0.015),
                       padding: EdgeInsets.symmetric(
-                        vertical: size.height * 0.015,
+                        vertical: size.height * 0.018,
+                        horizontal: size.width * 0.05,
                       ),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
@@ -97,15 +115,49 @@ class SkinResultScreen extends StatelessWidget {
                         ),
                         borderRadius: BorderRadius.circular(cardRadius),
                       ),
-                      child: Center(
-                        child: Text(
-                          issue,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: size.width * 0.045,
-                            fontWeight: FontWeight.w600,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                issue.subtitle,
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: size.width * 0.032,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                issue.label,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: size.width * 0.045,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white24,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              "${issue.confidence.toStringAsFixed(1)}%",
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: size.width * 0.038,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   }).toList(),
@@ -131,7 +183,11 @@ class SkinResultScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(cardRadius),
                   ),
                   child: Text(
-                    summary,
+                    "The AI detected ${result.l1Label} as the primary disease category "
+                    "with ${result.l1Confidence.toStringAsFixed(1)}% confidence. "
+                    "Further analysis identified it as ${result.l2Label} "
+                    "with ${result.l2Confidence.toStringAsFixed(1)}% confidence. "
+                    "Please consult a dermatologist for a professional diagnosis and treatment plan.",
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: size.width * 0.04,
@@ -142,9 +198,9 @@ class SkinResultScreen extends StatelessWidget {
 
                 SizedBox(height: size.height * 0.03),
 
-                // TREATMENT
+                // DISCLAIMER
                 Text(
-                  "Recommended Treatment",
+                  "Important Notice",
                   style: TextStyle(
                     fontSize: headingSize,
                     fontWeight: FontWeight.bold,
@@ -156,16 +212,31 @@ class SkinResultScreen extends StatelessWidget {
                 Container(
                   padding: EdgeInsets.all(size.width * 0.04),
                   decoration: BoxDecoration(
-                    color: Colors.white12,
+                    color: Colors.orange.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(cardRadius),
+                    border: Border.all(color: Colors.orange.withOpacity(0.4)),
                   ),
-                  child: Text(
-                    treatment,
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: size.width * 0.04,
-                      height: 1.4,
-                    ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        color: Colors.orange,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          "This result is generated by AI and is not a medical diagnosis. "
+                          "Always consult a qualified dermatologist before starting any treatment.",
+                          style: TextStyle(
+                            color: Colors.orange.shade200,
+                            fontSize: size.width * 0.037,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 
@@ -184,11 +255,9 @@ class SkinResultScreen extends StatelessWidget {
                       ),
                       backgroundColor: const Color(0xFF6A5AE0),
                     ),
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
+                    onPressed: () => Navigator.pop(context),
                     child: Text(
-                      "Save Report & Go Back",
+                      "Go Back",
                       style: TextStyle(
                         fontSize: size.width * 0.045,
                         color: Colors.white,
@@ -197,6 +266,8 @@ class SkinResultScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+
+                SizedBox(height: size.height * 0.02),
               ],
             ),
           ),
@@ -204,4 +275,16 @@ class SkinResultScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _IssueItem {
+  final String label;
+  final double confidence;
+  final String subtitle;
+
+  _IssueItem({
+    required this.label,
+    required this.confidence,
+    required this.subtitle,
+  });
 }
