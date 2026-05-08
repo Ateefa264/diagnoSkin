@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../services/patient_data_service.dart';
+import '../../services/call_service.dart';
+import '../call_screen.dart';
 import 'book_appointment_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Patient-facing doctor profile (search → detail).
 class DoctorPublicProfileScreen extends StatefulWidget {
@@ -22,6 +26,7 @@ class _DoctorPublicProfileScreenState extends State<DoctorPublicProfileScreen> {
   Map<String, dynamic>? _payload;
   bool _loading = true;
   String? _error;
+  final CallService _callService = CallService();
 
   @override
   void initState() {
@@ -213,7 +218,45 @@ class _DoctorPublicProfileScreenState extends State<DoctorPublicProfileScreen> {
             ),
             if (phone.isNotEmpty) ...[
               const SizedBox(height: 12),
-              _infoTile(Icons.phone_outlined, 'Phone', phone),
+              GestureDetector(
+                onTap: () async {
+                  final myUserId = Supabase.instance.client.auth.currentUser?.id;
+                  if (myUserId == null) return;
+
+                  try {
+                    final call = await _callService.createCall(
+                      callerId: myUserId,
+                      receiverId: widget.doctorId,
+                      isAudioOnly: true,
+                    );
+
+                    if (call != null && mounted) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => CallScreen(
+                            callId: call['id'].toString(),
+                            channelName: call['channel_name'],
+                            isCaller: true,
+                            remoteUserId: name,
+                            isAudioOnly: true,
+                          ),
+                        ),
+                      );
+                    } else if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Failed to initiate audio call.')),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error: ${e.toString()}')),
+                      );
+                    }
+                  }
+                },
+                child: _infoTile(Icons.wifi_calling_3_outlined, 'In-App Audio Call', phone),
+              ),
             ],
             if (email.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -309,6 +352,59 @@ class _DoctorPublicProfileScreenState extends State<DoctorPublicProfileScreen> {
                 );
               }),
             const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  final myUserId = Supabase.instance.client.auth.currentUser?.id;
+                  if (myUserId == null) return;
+
+                  try {
+                    final call = await _callService.createCall(
+                      callerId: myUserId,
+                      receiverId: widget.doctorId,
+                    );
+
+                    if (call != null && mounted) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => CallScreen(
+                            callId: call['id'].toString(),
+                            channelName: call['channel_name'],
+                            isCaller: true,
+                            remoteUserId: name,
+                          ),
+                        ),
+                      );
+                    } else if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Failed to initiate call. Ensure the calls table exists in Supabase.')),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error: ${e.toString()}')),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.videocam_rounded),
+                label: const Text(
+                  'Start Video Call',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF059669),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(

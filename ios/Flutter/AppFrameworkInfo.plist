@@ -22,5 +22,9 @@
   <string>1.0</string>
   <key>MinimumOSVersion</key>
   <string>12.0</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Camera access for video calls</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Microphone access for audio calls</string>
 </dict>
 </plist>

@@ -6,6 +6,7 @@ import 'book_appointment_screen.dart';
 import 'chat_list_screen.dart';
 import 'patient_profile_screen.dart';
 import '../Doctor/doctor_reccomentations_screen.dart';
+import '../../widgets/call_handler.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -27,8 +28,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+    return CallHandler(
+      child: Scaffold(
+        appBar: AppBar(
         title: Row(
           children: [
             Container(
@@ -156,6 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 }
