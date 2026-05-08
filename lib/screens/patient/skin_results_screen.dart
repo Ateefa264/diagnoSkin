@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:io';
-import '../services/skin_classifier.dart';
+import 'package:diagnoskin/services/skin_classifier.dart';
 
 class SkinResultScreen extends StatelessWidget {
   final SkinResult result;
@@ -81,10 +81,7 @@ class SkinResultScreen extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(cardRadius),
-                    child: Image.file(
-                      File(imagePath),
-                      fit: BoxFit.cover,
-                    ),
+                    child: Image.file(File(imagePath), fit: BoxFit.cover),
                   ),
                 ),
 

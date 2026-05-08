@@ -17,15 +17,39 @@ class SkinResult {
     required this.l2Confidence,
   });
 
+  /// Parses either the HuggingFace / FastAPI shape (nested `l1_prediction` /
+  /// `l2_prediction`) or the legacy flat keys used by older backends.
   factory SkinResult.fromJson(Map<String, dynamic> json) {
+    final l1Pred = json['l1_prediction'];
+    final l2Pred = json['l2_prediction'];
+    if (l1Pred is Map<String, dynamic> && l2Pred is Map<String, dynamic>) {
+      return SkinResult(
+        l1Label: _stringField(l1Pred['label']),
+        l1Confidence: _numField(l1Pred['confidence']),
+        l2Bucket: _stringField(l2Pred['bucket']),
+        l2Label: _stringField(l2Pred['label']),
+        l2Confidence: _numField(l2Pred['confidence']),
+      );
+    }
     return SkinResult(
-      l1Label: json['l1_label'],
-      l1Confidence: json['l1_confidence'].toDouble(),
-      l2Bucket: json['l2_bucket'],
-      l2Label: json['l2_label'],
-      l2Confidence: json['l2_confidence'].toDouble(),
+      l1Label: _stringField(json['l1_label']),
+      l1Confidence: _numField(json['l1_confidence']),
+      l2Bucket: _stringField(json['l2_bucket']),
+      l2Label: _stringField(json['l2_label']),
+      l2Confidence: _numField(json['l2_confidence']),
     );
   }
+}
+
+String _stringField(dynamic value) {
+  if (value == null) return '';
+  return value is String ? value : value.toString();
+}
+
+double _numField(dynamic value) {
+  if (value == null) return 0;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString()) ?? 0;
 }
 
 class SkinClassifierService {
@@ -47,8 +71,15 @@ class SkinClassifierService {
       throw Exception('Failed: ${response.body}');
     }
 
-    final data = json.decode(response.body);
+    final decoded = json.decode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception('Unexpected response shape');
+    }
+    final data = decoded;
     if (data['error'] != null) throw Exception(data['error']);
+    if (data['success'] == false) {
+      throw Exception(data['error'] ?? 'Classification failed');
+    }
 
     return SkinResult.fromJson(data);
   }

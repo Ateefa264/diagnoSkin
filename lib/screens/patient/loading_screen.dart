@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:diagnoskin/services/skin_classifier.dart';
 import 'skin_results_screen.dart';
-import '../services/skin_classifier.dart';
 
 class LoadingScreen extends StatefulWidget {
   final String imagePath;
@@ -20,25 +20,24 @@ class _LoadingScreenState extends State<LoadingScreen> {
 
   Future<void> _runAnalysis() async {
     try {
-      final result = await SkinClassifierService()
-          .classify(File(widget.imagePath));
+      final result = await SkinClassifierService().classify(
+        File(widget.imagePath),
+      );
 
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => SkinResultScreen(
-            result: result,
-            imagePath: widget.imagePath,
-          ),
+          builder: (_) =>
+              SkinResultScreen(result: result, imagePath: widget.imagePath),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Analysis failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Analysis failed: $e')));
     }
   }
 
