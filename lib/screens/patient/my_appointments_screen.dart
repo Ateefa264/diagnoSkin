@@ -329,9 +329,13 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                         color: Colors.grey,
                                       ),
                                       const SizedBox(width: 4),
-                                      Text(
-                                        "${appt["date"] ?? appt["appointment_date"]} • ${appt["time"] ?? appt["appointment_time"]}",
-                                        style: const TextStyle(color: Colors.grey),
+                                      Expanded(
+                                        child: Text(
+                                          "${appt["date"] ?? appt["appointment_date"]} • ${appt["time"] ?? appt["appointment_time"]}",
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: Colors.grey),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -344,9 +348,13 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                         color: Colors.grey,
                                       ),
                                       const SizedBox(width: 4),
-                                      Text(
-                                        (appt["type"] ?? '').toString(),
-                                        style: const TextStyle(color: Colors.grey),
+                                      Expanded(
+                                        child: Text(
+                                          (appt["type"] ?? '').toString(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: Colors.grey),
+                                        ),
                                       ),
                                     ],
                                   ),
