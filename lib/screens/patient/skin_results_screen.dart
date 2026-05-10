@@ -18,6 +18,7 @@ class SkinResultScreen extends StatelessWidget {
     final padding = size.width * 0.05;
     final headingSize = size.width * 0.06;
     final cardRadius = size.width * 0.06;
+    final hasSubcategory = result.l2Label.trim().isNotEmpty;
 
     final detectedIssues = [
       _IssueItem(
@@ -25,11 +26,12 @@ class SkinResultScreen extends StatelessWidget {
         confidence: result.l1Confidence,
         subtitle: "Disease Category",
       ),
-      _IssueItem(
-        label: result.l2Label,
-        confidence: result.l2Confidence,
-        subtitle: "Specific Condition",
-      ),
+      if (hasSubcategory)
+        _IssueItem(
+          label: result.l2Label,
+          confidence: result.l2Confidence,
+          subtitle: "Specific Condition",
+        ),
     ];
 
     return Scaffold(
@@ -160,6 +162,85 @@ class SkinResultScreen extends StatelessWidget {
                   }).toList(),
                 ),
 
+                SizedBox(height: size.height * 0.025),
+
+                // GENERAL SELF-CARE REMEDIES (from API — education only)
+                Text(
+                  "Self-care suggestions",
+                  style: TextStyle(
+                    fontSize: headingSize * 0.9,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                SizedBox(height: size.height * 0.01),
+                Text(
+                  "General tips related to the predicted condition. Not a treatment plan.",
+                  style: TextStyle(
+                    fontSize: size.width * 0.035,
+                    color: Colors.white60,
+                    height: 1.35,
+                  ),
+                ),
+                SizedBox(height: size.height * 0.015),
+
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(size.width * 0.045),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1a3d3a).withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(cardRadius),
+                    border: Border.all(
+                      color: const Color(0xFF34D399).withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: result.remedies.isEmpty
+                      ? Text(
+                          "No self-care list was returned for this scan. "
+                          "Your app or server may need updating, or try scanning again after the model is deployed.",
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: size.width * 0.038,
+                            height: 1.45,
+                          ),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var i = 0; i < result.remedies.length; i++)
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  bottom:
+                                      i == result.remedies.length - 1 ? 0 : 12,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_outline_rounded,
+                                      size: size.width * 0.045,
+                                      color: const Color(0xFF6EE7B7),
+                                    ),
+                                    SizedBox(width: size.width * 0.03),
+                                    Expanded(
+                                      child: Text(
+                                        result.remedies[i],
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.92,
+                                          ),
+                                          fontSize: size.width * 0.038,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+
                 SizedBox(height: size.height * 0.03),
 
                 // SUMMARY
@@ -182,8 +263,8 @@ class SkinResultScreen extends StatelessWidget {
                   child: Text(
                     "The AI detected ${result.l1Label} as the primary disease category "
                     "with ${result.l1Confidence.toStringAsFixed(1)}% confidence. "
-                    "Further analysis identified it as ${result.l2Label} "
-                    "with ${result.l2Confidence.toStringAsFixed(1)}% confidence. "
+                    "${hasSubcategory ? "Further analysis identified it as ${result.l2Label} with ${result.l2Confidence.toStringAsFixed(1)}% confidence. " : ""}"
+                    "${result.remedies.isNotEmpty ? 'Review the self-care suggestions above for general orientation only; they do not replace medical care. ' : ''}"
                     "Please consult a dermatologist for a professional diagnosis and treatment plan.",
                     style: TextStyle(
                       color: Colors.white70,

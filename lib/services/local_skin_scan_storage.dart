@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import 'skin_classifier.dart';
+import 'package:diagnoskin/services/skin_classifier.dart';
 
 /// Persists AI skin scan results on-device (per Supabase user id).
 class LocalSkinScanStorage {
@@ -32,7 +32,7 @@ class LocalSkinScanStorage {
       await scansDir.create(recursive: true);
     }
 
-    final id = const Uuid().v4();
+    final id = Uuid().v4();
     final ext = _extension(tempImagePath);
     final destPath = '${scansDir.path}/$id$ext';
     await File(tempImagePath).copy(destPath);
@@ -83,14 +83,22 @@ class LocalSkinScanStorage {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return [];
-      final out = <StoredSkinScan>[];
+      final byId = <String, StoredSkinScan>{};
       for (final e in decoded) {
-        if (e is Map<String, dynamic>) {
-          out.add(StoredSkinScan.fromJson(e));
-        } else if (e is Map) {
-          out.add(StoredSkinScan.fromJson(Map<String, dynamic>.from(e)));
-        }
+        final map = e is Map<String, dynamic>
+            ? e
+            : e is Map
+                ? Map<String, dynamic>.from(e)
+                : null;
+        if (map == null) continue;
+        final scan = StoredSkinScan.fromJson(map);
+        final id = scan.id;
+        if (id.isEmpty) continue;
+        // Keep latest entry if legacy data had duplicate ids.
+        byId[id] = scan;
       }
+      final out = byId.values.toList();
+      out.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return out;
     } catch (_) {
       return [];
@@ -112,6 +120,55 @@ class LocalSkinScanStorage {
       if (decoded is List) return decoded.length;
     } catch (_) {}
     return 0;
+  }
+
+  /// Removes one scan by [id], deletes its image file, and rewrites prefs.
+  static Future<bool> deleteScanById(String scanId) async {
+    final uid = _userId;
+    if (uid == null || scanId.trim().isEmpty) return false;
+
+    final prefs = await SharedPreferences.getInstance();
+    final key = _prefsKey(uid);
+    final raw = prefs.getString(key);
+    if (raw == null || raw.isEmpty) return false;
+
+    List<Map<String, dynamic>> list;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return false;
+      list = <Map<String, dynamic>>[];
+      for (final e in decoded) {
+        if (e is Map<String, dynamic>) {
+          list.add(e);
+        } else if (e is Map) {
+          list.add(Map<String, dynamic>.from(e));
+        }
+      }
+    } catch (_) {
+      return false;
+    }
+
+    final pathsToDelete = <String>[];
+    final countBefore = list.length;
+    list.removeWhere((row) {
+      final id = row['id']?.toString() ?? '';
+      if (id != scanId) return false;
+      final p = row['image_path']?.toString();
+      if (p != null && p.trim().isNotEmpty) pathsToDelete.add(p.trim());
+      return true;
+    });
+    if (list.length == countBefore) return false;
+
+    await prefs.setString(key, jsonEncode(list));
+
+    for (final p in pathsToDelete) {
+      try {
+        final f = File(p);
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+
+    return true;
   }
 
   /// Average of L1 and L2 confidence from the most recent stored scan (0–100).
@@ -142,13 +199,7 @@ class StoredSkinScan {
         'id': id,
         'created_at': createdAt.toIso8601String(),
         'image_path': imagePath,
-        'result': <String, dynamic>{
-          'l1_label': result.l1Label,
-          'l1_confidence': result.l1Confidence,
-          'l2_bucket': result.l2Bucket,
-          'l2_label': result.l2Label,
-          'l2_confidence': result.l2Confidence,
-        },
+        'result': result.toJson(),
       };
 
   factory StoredSkinScan.fromJson(Map<String, dynamic> json) {
@@ -165,6 +216,7 @@ class StoredSkinScan {
         l2Bucket: '',
         l2Label: 'Unknown',
         l2Confidence: 0,
+        remedies: const [],
       );
     }
     return StoredSkinScan(

@@ -41,7 +41,8 @@ class CallService {
     bool isAudioOnly = false,
   }) async {
     try {
-      final baseChannelName = 'call_${const Uuid().v4().replaceAll('-', '_')}';
+      final baseChannelName =
+          'call_${Uuid().v4().replaceAll('-', '_')}';
       final channelName = isAudioOnly ? '${baseChannelName}_audio' : baseChannelName;
       
       final response = await _supabase.from('calls').insert({

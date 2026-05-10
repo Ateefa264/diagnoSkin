@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../services/local_skin_scan_storage.dart';
-import 'skin_results_screen.dart';
+import 'package:diagnoskin/services/local_skin_scan_storage.dart';
+import 'package:diagnoskin/screens/patient/skin_results_screen.dart';
 
 class ScanHistoryScreen extends StatefulWidget {
   const ScanHistoryScreen({super.key});
@@ -50,6 +50,43 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     return const Color(0xFF7C3AED);
   }
 
+  Future<void> _confirmDeleteScan(StoredSkinScan scan) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete scan?'),
+        content: const Text(
+          'This removes the saved result and image from this device. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final removed =
+        await LocalSkinScanStorage.deleteScanById(scan.id);
+    if (!mounted) return;
+    if (removed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Scan removed.')),
+      );
+      await _loadScans();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not delete scan.')),
+      );
+    }
+  }
+
   void _openScan(StoredSkinScan scan) {
     final file = File(scan.imagePath);
     if (!file.existsSync()) {
@@ -91,54 +128,72 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _loadScans,
-        child: _loading
-            ? ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: const [
-                  SizedBox(height: 120),
-                  Center(child: CircularProgressIndicator()),
-                ],
-              )
-            : _error != null
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          _error!,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                      ),
-                    ],
-                  )
-                : _scans.isEmpty
-                    ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          SizedBox(height: 80),
-                          Center(
-                            child: Text(
-                              'No scans yet. Run AI Scan from the home tab.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.grey.shade600,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!_loading && _error == null && _scans.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text(
+                'Tap to open · Long-press to delete',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _loadScans,
+              child: _loading
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        SizedBox(height: 120),
+                        Center(child: CircularProgressIndicator()),
+                      ],
+                    )
+                  : _error != null
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(color: Colors.red),
                               ),
                             ),
-                          ),
-                        ],
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        itemCount: _scans.length,
-                        itemBuilder: (context, index) {
-                          return _buildScanCard(_scans[index]);
-                        },
-                      ),
+                          ],
+                        )
+                      : _scans.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                const SizedBox(height: 80),
+                                Center(
+                                  child: Text(
+                                    'No scans yet. Run AI Scan from the home tab.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              itemCount: _scans.length,
+                              itemBuilder: (context, index) {
+                                return _buildScanCard(_scans[index]);
+                              },
+                            ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -172,6 +227,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       ),
       child: InkWell(
         onTap: () => _openScan(scan),
+        onLongPress: () => _confirmDeleteScan(scan),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(12),

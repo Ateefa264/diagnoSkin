@@ -13,13 +13,19 @@ class LoadingScreen extends StatefulWidget {
 }
 
 class _LoadingScreenState extends State<LoadingScreen> {
+  bool _analysisStarted = false;
+
   @override
   void initState() {
     super.initState();
-    _runAnalysis();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _runAnalysis();
+    });
   }
 
   Future<void> _runAnalysis() async {
+    if (_analysisStarted) return;
+    _analysisStarted = true;
     try {
       final result = await SkinClassifierService().classify(
         File(widget.imagePath),
@@ -43,6 +49,7 @@ class _LoadingScreenState extends State<LoadingScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      _analysisStarted = false;
       Navigator.pop(context);
       ScaffoldMessenger.of(
         context,

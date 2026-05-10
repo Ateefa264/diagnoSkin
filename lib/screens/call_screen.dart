@@ -240,7 +240,7 @@ class _CallScreenState extends State<CallScreen> {
                           ? AgoraVideoView(
                               controller: VideoViewController(
                                 rtcEngine: _agoraService.engine,
-                                canvas: const VideoCanvas(uid: 0),
+                                canvas: VideoCanvas(uid: 0),
                               ),
                             )
                           : const Center(

@@ -47,17 +47,9 @@ class _AIScanScreenState extends State<AIScanScreen> {
         return;
       }
 
+      // Only update preview. User taps "Scan with AI" once to analyze — avoids
+      // duplicate saves when pick+preview would also auto-open LoadingScreen.
       setState(() => _selectedImage = File(picked.path));
-
-      // Navigate to loading screen to upload/process the image. Replace the
-      // simulated upload in `LoadingScreen` with your real upload logic.
-      if (mounted) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => LoadingScreen(imagePath: picked.path),
-          ),
-        );
-      }
     }
   }
 
@@ -193,7 +185,20 @@ class _AIScanScreenState extends State<AIScanScreen> {
               ],
             ),
 
-            const SizedBox(height: 25),
+            const SizedBox(height: 12),
+            if (_selectedImage != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Tap "Scan with AI" once to analyze this photo.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey.shade600,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            const SizedBox(height: 12),
             ElevatedButton(
               onPressed: _selectedImage == null
                   ? null

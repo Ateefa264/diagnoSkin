@@ -18,6 +18,18 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
   String? _error;
   final CallService _callService = CallService();
 
+  bool _withinAppointmentWindowUtc(Map<String, dynamic> appt) {
+    final start = DateTime.tryParse(
+      appt['appointment_start_at']?.toString() ?? '',
+    );
+    final end = DateTime.tryParse(
+      appt['appointment_end_at']?.toString() ?? '',
+    );
+    if (start == null || end == null) return false;
+    final nowUtc = DateTime.now().toUtc();
+    return !nowUtc.isBefore(start) && !nowUtc.isAfter(end);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -447,6 +459,19 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                               Expanded(
                                 child: OutlinedButton.icon(
                                   onPressed: () async {
+                                    final canCall = _withinAppointmentWindowUtc(appt);
+                                    if (!canCall) {
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'You can call only during the appointment time window.',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+
                                     final myUserId = Supabase.instance.client.auth.currentUser?.id;
                                     final doctorId = appt['doctor_id']?.toString() ?? '';
                                     final doctorName = (appt["doctor_name"] ?? appt["name"] ?? 'Doctor').toString();
@@ -499,6 +524,19 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                               Expanded(
                                 child: ElevatedButton.icon(
                                   onPressed: () async {
+                                    final canCall = _withinAppointmentWindowUtc(appt);
+                                    if (!canCall) {
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'You can call only during the appointment time window.',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+
                                     final myUserId = Supabase.instance.client.auth.currentUser?.id;
                                     final doctorId = appt['doctor_id']?.toString() ?? '';
                                     final doctorName = (appt["doctor_name"] ?? appt["name"] ?? 'Doctor').toString();

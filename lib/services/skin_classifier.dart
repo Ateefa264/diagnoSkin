@@ -9,26 +9,36 @@ class SkinResult {
   final String l2Label;
   final double l2Confidence;
 
+  /// Short self-care / education bullets from API (`remedies`). Not medical advice.
+  final List<String> remedies;
+
   SkinResult({
     required this.l1Label,
     required this.l1Confidence,
     required this.l2Bucket,
     required this.l2Label,
     required this.l2Confidence,
+    this.remedies = const [],
   });
 
   /// Parses either the HuggingFace / FastAPI shape (nested `l1_prediction` /
   /// `l2_prediction`) or the legacy flat keys used by older backends.
+  /// Remedies may appear at top level or under `l2_prediction`.
   factory SkinResult.fromJson(Map<String, dynamic> json) {
     final l1Pred = json['l1_prediction'];
     final l2Pred = json['l2_prediction'];
-    if (l1Pred is Map<String, dynamic> && l2Pred is Map<String, dynamic>) {
+    if (l1Pred is Map) {
+      final l1 = Map<String, dynamic>.from(l1Pred);
+      Map<String, dynamic>? l2;
+      if (l2Pred is Map) l2 = Map<String, dynamic>.from(l2Pred);
+      final remedyList = _remediesFromApi(json: json, l2Pred: l2);
       return SkinResult(
-        l1Label: _stringField(l1Pred['label']),
-        l1Confidence: _numField(l1Pred['confidence']),
-        l2Bucket: _stringField(l2Pred['bucket']),
-        l2Label: _stringField(l2Pred['label']),
-        l2Confidence: _numField(l2Pred['confidence']),
+        l1Label: _stringField(l1['label']),
+        l1Confidence: _numField(l1['confidence']),
+        l2Bucket: l2 == null ? '' : _stringField(l2['bucket']),
+        l2Label: l2 == null ? '' : _stringField(l2['label']),
+        l2Confidence: l2 == null ? 0 : _numField(l2['confidence']),
+        remedies: remedyList,
       );
     }
     return SkinResult(
@@ -37,6 +47,7 @@ class SkinResult {
       l2Bucket: _stringField(json['l2_bucket']),
       l2Label: _stringField(json['l2_label']),
       l2Confidence: _numField(json['l2_confidence']),
+      remedies: _remediesFromApi(json: json, l2Pred: null),
     );
   }
 
@@ -46,6 +57,7 @@ class SkinResult {
         'l2_bucket': l2Bucket,
         'l2_label': l2Label,
         'l2_confidence': l2Confidence,
+        'remedies': remedies,
       };
 }
 
@@ -58,6 +70,28 @@ double _numField(dynamic value) {
   if (value == null) return 0;
   if (value is num) return value.toDouble();
   return double.tryParse(value.toString()) ?? 0;
+}
+
+List<String> _stringListField(dynamic value) {
+  if (value is! List) return [];
+  return value
+      .map((e) => e == null ? '' : e.toString().trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
+}
+
+/// FastAPI returns `remedies` at root; some proxies may nest under `l2_prediction`.
+List<String> _remediesFromApi({
+  required Map<String, dynamic> json,
+  Map<String, dynamic>? l2Pred,
+}) {
+  final top = _stringListField(json['remedies']);
+  if (top.isNotEmpty) return top;
+  if (l2Pred != null) {
+    final nested = _stringListField(l2Pred['remedies']);
+    if (nested.isNotEmpty) return nested;
+  }
+  return const [];
 }
 
 class SkinClassifierService {
