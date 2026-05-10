@@ -69,8 +69,15 @@ class AdminRatingsService {
       final id = r['doctor_id']?.toString() ?? '';
       if (id.isEmpty) continue;
       final rt = r['rating'];
-      if (rt is! num) continue;
-      acc.putIfAbsent(id, () => []).add(rt);
+      num? ratingVal;
+      if (rt is num) {
+        ratingVal = rt;
+      } else if (rt != null) {
+        ratingVal = num.tryParse(rt.toString());
+      }
+      if (ratingVal == null) continue;
+      
+      acc.putIfAbsent(id, () => []).add(ratingVal);
       final dn = r['doctor_name']?.toString().trim();
       if (dn != null && dn.isNotEmpty) names[id] = dn;
     }

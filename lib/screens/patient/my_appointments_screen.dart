@@ -19,15 +19,23 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
   final CallService _callService = CallService();
 
   bool _withinAppointmentWindowUtc(Map<String, dynamic> appt) {
-    final start = DateTime.tryParse(
-      appt['appointment_start_at']?.toString() ?? '',
-    );
-    final end = DateTime.tryParse(
-      appt['appointment_end_at']?.toString() ?? '',
-    );
+    String startStr = appt['appointment_start_at']?.toString() ?? '';
+    String endStr = appt['appointment_end_at']?.toString() ?? '';
+
+    // Strip timezone info to parse the saved local wall-clock time correctly
+    if (startStr.endsWith('Z')) startStr = startStr.substring(0, startStr.length - 1);
+    if (startStr.contains('+')) startStr = startStr.split('+')[0];
+    
+    if (endStr.endsWith('Z')) endStr = endStr.substring(0, endStr.length - 1);
+    if (endStr.contains('+')) endStr = endStr.split('+')[0];
+
+    final start = DateTime.tryParse(startStr);
+    final end = DateTime.tryParse(endStr);
+    
     if (start == null || end == null) return false;
-    final nowUtc = DateTime.now().toUtc();
-    return !nowUtc.isBefore(start) && !nowUtc.isAfter(end);
+    
+    final now = DateTime.now();
+    return !now.isBefore(start) && !now.isAfter(end);
   }
 
   @override
@@ -510,19 +518,20 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                       }
                                     }
                                   },
-                                  icon: const Icon(Icons.phone_outlined, size: 18),
-                                  label: const Text("Call"),
+                                  icon: const Icon(Icons.phone_outlined, size: 18, color: Color(0xFF4A56E2)),
+                                  label: const Text("Voice", style: TextStyle(color: Color(0xFF4A56E2))),
                                   style: OutlinedButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(vertical: 10),
+                                    side: const BorderSide(color: Color(0xFF4A56E2)),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(30),
                                     ),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: ElevatedButton.icon(
+                                child: OutlinedButton.icon(
                                   onPressed: () async {
                                     final canCall = _withinAppointmentWindowUtc(appt);
                                     if (!canCall) {
@@ -573,15 +582,13 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                       }
                                     }
                                   },
-                                  icon: const Icon(Icons.videocam_rounded, size: 18),
-                                  label: const Text("Video"),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF4A56E2),
-                                    foregroundColor: Colors.white,
+                                  icon: const Icon(Icons.videocam_outlined, size: 18, color: Colors.green),
+                                  label: const Text("Video", style: TextStyle(color: Colors.green)),
+                                  style: OutlinedButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(vertical: 10),
-                                    elevation: 0,
+                                    side: const BorderSide(color: Colors.green),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(30),
                                     ),
                                   ),
                                 ),

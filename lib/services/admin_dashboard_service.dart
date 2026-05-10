@@ -40,19 +40,34 @@ class AdminDashboardService {
     return res.count;
   }
 
-  /// Average star rating across all rated appointments (admin RLS).
   static Future<({double? average, int count})> fetchOverallRatingStats() async {
     final raw = await _client
         .from('appointments')
         .select('rating')
-        .gte('rating', 1);
-    final list = List<Map<String, dynamic>>.from(raw);
-    if (list.isEmpty) return (average: null, count: 0);
+        .not('rating', 'is', null);
+    
+    if (raw == null || raw is! List) return (average: null, count: 0);
+    
     var sum = 0.0;
-    for (final e in list) {
-      final r = e['rating'];
-      if (r is num) sum += r.toDouble();
+    var count = 0;
+    
+    for (final e in raw) {
+      if (e is Map) {
+        final r = e['rating'];
+        if (r is num && r >= 1) {
+          sum += r.toDouble();
+          count++;
+        } else if (r != null) {
+          final parsed = double.tryParse(r.toString());
+          if (parsed != null && parsed >= 1) {
+            sum += parsed;
+            count++;
+          }
+        }
+      }
     }
-    return (average: sum / list.length, count: list.length);
+    
+    if (count == 0) return (average: null, count: 0);
+    return (average: sum / count, count: count);
   }
 }

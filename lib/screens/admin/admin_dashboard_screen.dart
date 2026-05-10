@@ -41,8 +41,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       try {
         ratingStats =
             await AdminDashboardService.fetchOverallRatingStats();
-      } catch (_) {
-        // Missing admin appointments policy or network; keep other tiles working.
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _countError = _countError == null ? e.toString() : '$_countError\n$e';
+        });
       }
       if (!mounted) return;
       setState(() {

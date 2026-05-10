@@ -122,22 +122,26 @@ class _JournalPageState extends State<JournalPage> {
               ),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "diagnoSkin",
-                  style: TextStyle(
-                    color: Colors.black87,
-                    fontSize: titleFontSize,
-                    fontWeight: FontWeight.w600,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "diagnoSkin",
+                    style: TextStyle(
+                      color: Colors.black87,
+                      fontSize: titleFontSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const Text(
-                  "AI Skin Health Assistant",
-                  style: TextStyle(color: Colors.grey, fontSize: 12),
-                ),
-              ],
+                  const Text(
+                    "AI Skin Health Assistant",
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
