@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
+
 import '../../services/patient_data_service.dart';
 import '../../services/call_service.dart';
 import '../call_screen.dart';
@@ -39,23 +39,47 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     }
   }
 
-  Color statusColor(String status) {
+  Color _statusColor(String status) {
     switch (status) {
-      case "Upcoming":
+      case 'Upcoming':
         return const Color(0xFF4A56E2);
-      case "Completed":
-        return Colors.green;
-      case "Cancelled":
+      case 'Completed':
+        return const Color(0xFF2DB77B);
+      case 'Cancelled':
         return Colors.red;
       default:
         return Colors.grey;
     }
   }
 
-  IconData typeIcon(String type) {
-    if (type == "Video Call") return Icons.videocam_outlined;
-    if (type == "Chat Consultation") return Icons.chat_outlined;
-    return Icons.wifi_calling_3_outlined;
+  Color _statusBgColor(String status) {
+    switch (status) {
+      case 'Upcoming':
+        return const Color(0xFFEEF0FC);
+      case 'Completed':
+        return const Color(0xFFE6F7F0);
+      case 'Cancelled':
+        return const Color(0xFFFFEEEE);
+      default:
+        return Colors.grey.shade100;
+    }
+  }
+
+  IconData _typeIcon(String? type) {
+    if (type == 'Video Call') return Icons.videocam_outlined;
+    if (type == 'Chat Consultation') return Icons.chat_outlined;
+    return Icons.phone_outlined;
+  }
+
+  /// Returns true only if now() falls within the appointment start/end window.
+  bool _withinAppointmentWindow(Map<String, dynamic> appt) {
+    final start = DateTime.tryParse(
+        appt['appointment_start_at']?.toString() ?? '');
+    final end = DateTime.tryParse(
+        appt['appointment_end_at']?.toString() ?? '');
+    if (start == null || end == null) return false;
+    final nowUtc = DateTime.now().toUtc();
+    return !nowUtc.isBefore(start) && !nowUtc.isAfter(end);
   }
 
   bool _hasSavedRating(Map<String, dynamic> appt) {
@@ -74,17 +98,10 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     return int.tryParse(r?.toString() ?? '') ?? 0;
   }
 
-  String? _ratingCommentText(Map<String, dynamic> appt) {
-    final c = appt['rating_comment']?.toString().trim();
-    if (c == null || c.isEmpty) return null;
-    return c;
-  }
-
   void _showRatingDialog(int index) async {
     final appt = appointments[index];
     int selected = _ratingValue(appt);
     if (selected < 1 || selected > 5) selected = 0;
-
     final commentController = TextEditingController();
 
     await showDialog<void>(
@@ -96,8 +113,10 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
             final doctorLabel =
                 (appt['doctor_name'] ?? appt['name'] ?? 'your doctor')
                     .toString();
-
             return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: Text('Rate $doctorLabel'),
               content: SingleChildScrollView(
                 child: Column(
@@ -116,10 +135,11 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                               : () =>
                                   setStateDialog(() => selected = starIndex),
                           icon: Icon(
-                            Icons.star,
+                            Icons.star_rounded,
                             color: selected >= starIndex
                                 ? Colors.amber
-                                : Colors.grey,
+                                : Colors.grey.shade300,
+                            size: 32,
                           ),
                         );
                       }),
@@ -129,11 +149,13 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                       controller: commentController,
                       maxLines: 3,
                       enabled: !submitting,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Remarks (optional)',
                         hintText:
-                            'Short feedback; may appear on the doctor\'s public profile',
-                        border: OutlineInputBorder(),
+                            'Short feedback; may appear on the doctor\'s profile',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         alignLabelWithHint: true,
                       ),
                     ),
@@ -147,33 +169,37 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF4A56E2),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
                   onPressed: submitting
                       ? null
                       : () async {
                           if (selected == 0) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Please select a rating'),
-                              ),
+                                  content: Text('Please select a rating')),
                             );
                             return;
                           }
-
                           final id = appt['id']?.toString() ?? '';
-                          final doctorId = appt['doctor_id']?.toString() ?? '';
+                          final doctorId =
+                              appt['doctor_id']?.toString() ?? '';
                           final patientName =
                               (appt['patient_name'] ?? 'A patient').toString();
-
                           if (id.isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Missing appointment id'),
-                              ),
+                                  content: Text('Missing appointment id')),
                             );
                             return;
                           }
-
                           setStateDialog(() => submitting = true);
+                          final messenger = ScaffoldMessenger.of(context);
                           try {
                             await PatientDataService.submitAppointmentRating(
                               appointmentId: id,
@@ -193,22 +219,18 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                             if (dialogContext.mounted) {
                               Navigator.pop(dialogContext);
                             }
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Rating saved'),
-                              ),
+                            messenger.showSnackBar(
+                              const SnackBar(content: Text('Rating saved')),
                             );
                           } catch (e) {
                             setStateDialog(() => submitting = false);
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
+                            messenger.showSnackBar(
                               SnackBar(
                                 content: Text(
                                   e is Exception
-                                      ? e.toString().replaceFirst(
-                                            'Exception: ',
-                                            '',
-                                          )
+                                      ? e
+                                          .toString()
+                                          .replaceFirst('Exception: ', '')
                                       : 'Could not save rating',
                                 ),
                               ),
@@ -217,9 +239,10 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                         },
                   child: submitting
                       ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
                         )
                       : const Text('Submit'),
                 ),
@@ -231,6 +254,104 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
     ).then((_) => commentController.dispose());
   }
 
+  Future<void> _startAudioCall(Map<String, dynamic> appt) async {
+    // Guard: only allow calls during the appointment time window
+    if (!_withinAppointmentWindow(appt)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You can call only during the appointment time window.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final myUserId = Supabase.instance.client.auth.currentUser?.id;
+    final doctorId = appt['doctor_id']?.toString() ?? '';
+    final doctorName =
+        (appt['doctor_name'] ?? appt['name'] ?? 'Doctor').toString();
+    if (myUserId == null) return;
+    try {
+      final call = await _callService.createCall(
+        callerId: myUserId,
+        receiverId: doctorId,
+        isAudioOnly: true,
+      );
+      if (call != null && mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CallScreen(
+              callId: call['id'].toString(),
+              channelName: call['channel_name'],
+              isCaller: true,
+              remoteUserId: doctorName,
+              isAudioOnly: true,
+            ),
+          ),
+        );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to initiate audio call.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${e.toString()}')),
+        );
+      }
+    }
+  }
+
+  Future<void> _startVideoCall(Map<String, dynamic> appt) async {
+    // Guard: only allow calls during the appointment time window
+    if (!_withinAppointmentWindow(appt)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You can call only during the appointment time window.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final myUserId = Supabase.instance.client.auth.currentUser?.id;
+    final doctorId = appt['doctor_id']?.toString() ?? '';
+    final doctorName =
+        (appt['doctor_name'] ?? appt['name'] ?? 'Doctor').toString();
+    if (myUserId == null) return;
+    try {
+      final call = await _callService.createCall(
+        callerId: myUserId,
+        receiverId: doctorId,
+      );
+      if (call != null && mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => CallScreen(
+              callId: call['id'].toString(),
+              channelName: call['channel_name'],
+              isCaller: true,
+              remoteUserId: doctorName,
+            ),
+          ),
+        );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text(
+                  'Failed to initiate call. Ensure the calls table exists in Supabase.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${e.toString()}')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -238,348 +359,407 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
         title: const Text(
-          "My Appointments",
-          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w600),
+          'My Appointments',
+          style: TextStyle(
+            color: Colors.black87,
+            fontWeight: FontWeight.w600,
+            fontSize: 17,
+          ),
         ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? Center(
-                child: Text(
-                  _error!,
-                  style: const TextStyle(color: Colors.red),
-                ),
-              )
-            : appointments.isEmpty
-            ? const Center(
-                child: Text(
-                  "No Online Appointments Yet",
-                  style: TextStyle(fontSize: 16, color: Colors.grey),
-                ),
-              )
-            : ListView.builder(
-                itemCount: appointments.length,
-                itemBuilder: (context, index) {
-                  final appt = appointments[index];
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                )
+              : appointments.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'No Appointments Yet',
+                        style: TextStyle(fontSize: 16, color: Colors.grey),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      itemCount: appointments.length,
+                      itemBuilder: (context, index) {
+                        final appt = appointments[index];
+                        final status =
+                            (appt['status'] ?? '').toString();
+                        final doctorName = (appt['doctor_name'] ??
+                                appt['name'] ??
+                                '')
+                            .toString();
+                        final specialty =
+                            (appt['specialty'] ?? '').toString();
+                        final dateStr =
+                            (appt['date'] ?? appt['appointment_date'] ?? '')
+                                .toString();
+                        final timeStr =
+                            (appt['time'] ?? appt['appointment_time'] ?? '')
+                                .toString();
+                        final type = (appt['type'] ?? '').toString();
+                        final price = appt['price'] ?? 0;
+                        final hasRating = _hasSavedRating(appt);
+                        final isCompleted = status == 'Completed';
+                        // Calls allowed only for Upcoming appointments within the time window
+                        final canCall =
+                            status == 'Upcoming' && _withinAppointmentWindow(appt);
 
-                  final remark = appt['status'] == 'Completed' &&
-                          _hasSavedRating(appt)
-                      ? _ratingCommentText(appt)
-                      : null;
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.grey.withOpacity(.15),
-                          spreadRadius: 2,
-                          blurRadius: 8,
-                        ),
-                      ],
+                        return _AppointmentCard(
+                          doctorName: doctorName,
+                          specialty: specialty,
+                          dateStr: dateStr,
+                          timeStr: timeStr,
+                          type: type,
+                          typeIcon: _typeIcon(type),
+                          price: price,
+                          status: status,
+                          statusColor: _statusColor(status),
+                          statusBgColor: _statusBgColor(status),
+                          hasRating: hasRating,
+                          ratingValue: _ratingValue(appt),
+                          isCompleted: isCompleted,
+                          canCall: canCall,
+                          onRate: () => _showRatingDialog(index),
+                          onVoiceCall: () => _startAudioCall(appt),
+                          onVideoCall: () => _startVideoCall(appt),
+                        );
+                      },
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 28,
-                              backgroundColor: const Color(0xFFE6E9F4),
-                              backgroundImage: appt["image"] != null
-                                  ? AssetImage(appt["image"])
-                                  : null,
-                              child: appt["image"] == null
-                                  ? const Icon(Icons.person_rounded)
-                                  : null,
-                            ),
-                            const SizedBox(width: 12),
+    );
+  }
+}
 
-                            // Doctor details
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    (appt["doctor_name"] ?? appt["name"] ?? '')
-                                        .toString(),
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    (appt["specialty"] ?? '').toString(),
-                                    style: const TextStyle(color: Colors.grey),
-                                  ),
-                                  const SizedBox(height: 6),
+class _AppointmentCard extends StatelessWidget {
+  final String doctorName;
+  final String specialty;
+  final String dateStr;
+  final String timeStr;
+  final String type;
+  final IconData typeIcon;
+  final dynamic price;
+  final String status;
+  final Color statusColor;
+  final Color statusBgColor;
+  final bool hasRating;
+  final int ratingValue;
+  final bool isCompleted;
+  final bool canCall;
+  final VoidCallback onRate;
+  final VoidCallback onVoiceCall;
+  final VoidCallback onVideoCall;
 
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.calendar_month_outlined,
-                                        size: 16,
-                                        color: Colors.grey,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          "${appt["date"] ?? appt["appointment_date"]} • ${appt["time"] ?? appt["appointment_time"]}",
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(color: Colors.grey),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+  const _AppointmentCard({
+    required this.doctorName,
+    required this.specialty,
+    required this.dateStr,
+    required this.timeStr,
+    required this.type,
+    required this.typeIcon,
+    required this.price,
+    required this.status,
+    required this.statusColor,
+    required this.statusBgColor,
+    required this.hasRating,
+    required this.ratingValue,
+    required this.isCompleted,
+    required this.canCall,
+    required this.onRate,
+    required this.onVoiceCall,
+    required this.onVideoCall,
+  });
 
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        typeIcon(appt["type"]),
-                                        size: 16,
-                                        color: Colors.grey,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          (appt["type"] ?? '').toString(),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(color: Colors.grey),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // Status Button + Price + Rating/Action
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  "PKR ${appt["price"] ?? 0}",
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-
-                                // STATUS BUTTON
-                                InkWell(
-                                  onTap: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text("${appt["status"]}")),
-                                    );
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: statusColor(
-                                        (appt["status"] ?? '').toString(),
-                                      ).withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      appt["status"],
-                                      style: TextStyle(
-                                        color: statusColor(
-                                          (appt["status"] ?? '').toString(),
-                                        ),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-
-                                const SizedBox(height: 8),
-
-                                // Rating or Rate action for completed
-                                if (appt["status"] == "Completed") ...[
-                                  if (_hasSavedRating(appt)) ...[
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        ...List.generate(5, (i) {
-                                          final filled =
-                                              i < _ratingValue(appt);
-                                          return Icon(
-                                            filled
-                                                ? Icons.star_rounded
-                                                : Icons.star_outline_rounded,
-                                            color: filled
-                                                ? Colors.amber
-                                                : Colors.grey.shade400,
-                                            size: 18,
-                                          );
-                                        }),
-                                      ],
-                                    ),
-                                  ] else ...[
-                                    OutlinedButton(
-                                      onPressed: () => _showRatingDialog(index),
-                                      child: const Text('Rate'),
-                                    ),
-                                  ],
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                        if (appt["status"] == "Upcoming") ...[
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () async {
-                                    final myUserId = Supabase.instance.client.auth.currentUser?.id;
-                                    final doctorId = appt['doctor_id']?.toString() ?? '';
-                                    final doctorName = (appt["doctor_name"] ?? appt["name"] ?? 'Doctor').toString();
-                                    
-                                    if (myUserId == null) return;
-
-                                    try {
-                                      final call = await _callService.createCall(
-                                        callerId: myUserId,
-                                        receiverId: doctorId,
-                                        isAudioOnly: true,
-                                      );
-
-                                      if (call != null && mounted) {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) => CallScreen(
-                                              callId: call['id'].toString(),
-                                              channelName: call['channel_name'],
-                                              isCaller: true,
-                                              remoteUserId: doctorName,
-                                              isAudioOnly: true,
-                                            ),
-                                          ),
-                                        );
-                                      } else if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('Failed to initiate audio call.')),
-                                        );
-                                      }
-                                    } catch (e) {
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text('Error: ${e.toString()}')),
-                                        );
-                                      }
-                                    }
-                                  },
-                                  icon: const Icon(Icons.phone_outlined, size: 18),
-                                  label: const Text("Call"),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 10),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: () async {
-                                    final myUserId = Supabase.instance.client.auth.currentUser?.id;
-                                    final doctorId = appt['doctor_id']?.toString() ?? '';
-                                    final doctorName = (appt["doctor_name"] ?? appt["name"] ?? 'Doctor').toString();
-                                    
-                                    if (myUserId == null) return;
-
-                                    try {
-                                      final call = await _callService.createCall(
-                                        callerId: myUserId,
-                                        receiverId: doctorId,
-                                      );
-
-                                      if (call != null && mounted) {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(
-                                            builder: (_) => CallScreen(
-                                              callId: call['id'].toString(),
-                                              channelName: call['channel_name'],
-                                              isCaller: true,
-                                              remoteUserId: doctorName,
-                                            ),
-                                          ),
-                                        );
-                                      } else if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('Failed to initiate call. Ensure the calls table exists in Supabase.')),
-                                        );
-                                      }
-                                    } catch (e) {
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text('Error: ${e.toString()}')),
-                                        );
-                                      }
-                                    }
-                                  },
-                                  icon: const Icon(Icons.videocam_rounded, size: 18),
-                                  label: const Text("Video"),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF4A56E2),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 10),
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (remark != null) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.chat_bubble_outline_rounded,
-                                size: 16,
-                                color: Colors.grey.shade600,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  remark,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: Colors.grey.shade800,
-                                    height: 1.35,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                },
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Top row: avatar | info | price+status ──
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Avatar
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: const Color(0xFFE8EAF6),
+                child: const Icon(
+                  Icons.person_rounded,
+                  color: Color(0xFFB0B7D3),
+                  size: 30,
+                ),
               ),
+              const SizedBox(width: 12),
+
+              // Doctor info
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      doctorName,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1A1A2E),
+                      ),
+                    ),
+                    if (specialty.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        specialty,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    // Date row
+                    Row(
+                      children: [
+                        const Icon(Icons.calendar_today_outlined,
+                            size: 13, color: Colors.grey),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            '$dateStr • $timeStr',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    // Type row
+                    Row(
+                      children: [
+                        Icon(typeIcon, size: 13, color: Colors.grey),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            type,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              // Price + status + rate
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'PKR $price',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1A1A2E),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusBgColor,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      status,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: statusColor,
+                      ),
+                    ),
+                  ),
+                  // Rate button for completed without rating
+                  if (isCompleted && !hasRating) ...[
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      height: 30,
+                      child: OutlinedButton(
+                        onPressed: onRate,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 0),
+                          side: BorderSide(
+                              color: statusColor.withValues(alpha: 0.6)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          foregroundColor: statusColor,
+                          textStyle: const TextStyle(fontSize: 12),
+                        ),
+                        child: const Text('Rate'),
+                      ),
+                    ),
+                  ],
+                  // Stars for completed with rating
+                  if (isCompleted && hasRating) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(5, (i) {
+                        return Icon(
+                          i < ratingValue
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          color: i < ratingValue
+                              ? Colors.amber
+                              : Colors.grey.shade300,
+                          size: 16,
+                        );
+                      }),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF0F0F0)),
+          const SizedBox(height: 12),
+
+          // ── Bottom row: Voice + Video buttons ──
+          if (!canCall && status == 'Upcoming') ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF8E1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFFCC02), width: 1),
+              ),
+              child: Row(
+                children: const [
+                  Icon(Icons.access_time_rounded,
+                      size: 14, color: Color(0xFFB8860B)),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'You can only call during the appointment time window.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF7A5800),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          Row(
+            children: [
+              _CallButton(
+                label: 'Voice',
+                icon: Icons.phone_outlined,
+                borderColor: const Color(0xFF4A56E2),
+                textIconColor: const Color(0xFF4A56E2),
+                fillColor: Colors.transparent,
+                onTap: onVoiceCall,
+              ),
+              const SizedBox(width: 10),
+              _CallButton(
+                label: 'Video',
+                icon: Icons.videocam_rounded,
+                borderColor: const Color(0xFF2DB77B),
+                textIconColor: const Color(0xFF2DB77B),
+                fillColor: Colors.transparent,
+                onTap: onVideoCall,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CallButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color borderColor;
+  final Color textIconColor;
+  final Color fillColor;
+  final VoidCallback onTap;
+
+  const _CallButton({
+    required this.label,
+    required this.icon,
+    required this.borderColor,
+    required this.textIconColor,
+    required this.fillColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: fillColor,
+          border: Border.all(color: borderColor, width: 1.4),
+          borderRadius: BorderRadius.circular(30),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 15, color: textIconColor),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: textIconColor,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
