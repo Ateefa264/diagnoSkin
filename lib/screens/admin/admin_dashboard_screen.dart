@@ -6,7 +6,6 @@ import 'admin_pending_approvals_screen.dart';
 import 'admin_complaints_screen.dart';
 import 'admin_ratings_screen.dart';
 import 'admin_manage_users_screen.dart';
-import 'admin_login_screen.dart';
 import 'admin_verified_doctor_review_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -158,12 +157,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               if (ok != true || !context.mounted) return;
 
               await Supabase.instance.client.auth.signOut();
-              if (!context.mounted) return;
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
-                (route) => false,
-              );
             },
           ),
         ],

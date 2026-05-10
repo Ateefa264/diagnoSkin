@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'edit_profile_screen.dart';
 import '../../services/patient_data_service.dart';
 import '../../services/auth_service.dart';
 import '../privacy&help/help_support_screen.dart';
 import '../privacy&help/privacy_security_screen.dart';
-import '../authentication/login_screen.dart';
 
 class PatientProfileScreen extends StatefulWidget {
   const PatientProfileScreen({super.key});
@@ -45,8 +46,23 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     try {
       final profile = await PatientDataService.fetchPatientProfile();
       final stats = await PatientDataService.fetchPatientStats();
+      final sessionUser = Supabase.instance.client.auth.currentUser;
+      Map<String, dynamic>? displayProfile = profile;
+      if (displayProfile == null && sessionUser != null) {
+        displayProfile = {
+          'full_name':
+              (sessionUser.userMetadata?['full_name'] as String?)?.trim() ??
+                  sessionUser.email?.split('@').first ??
+                  'Patient',
+          'email': sessionUser.email ?? '',
+          'phone': sessionUser.phone ?? '',
+          'avatar_url': sessionUser.userMetadata?['avatar_url'],
+          'date_of_birth': null,
+          'blood_type': null,
+        };
+      }
       setState(() {
-        _profile = profile;
+        _profile = displayProfile;
         _stats = stats;
       });
     } catch (e) {
@@ -71,8 +87,11 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FB),
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
+        child: RefreshIndicator(
+          onRefresh: _loadProfile,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
             children: [
               // Header with gradient and logo
               Container(
@@ -382,13 +401,11 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                                 setState(() => _logoutLoading = true);
                                 try {
                                   await AuthService.signOut();
-                                  if (!mounted) return;
-                                  Navigator.pushAndRemoveUntil(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const LoginScreen(),
-                                    ),
-                                    (route) => false,
+                                  // Clear pushed routes (e.g. this profile); AuthWrapper
+                                  // already shows Landing — overlay routes would hide it.
+                                  if (!context.mounted) return;
+                                  Navigator.of(context, rootNavigator: true).popUntil(
+                                    (route) => route.isFirst,
                                   );
                                 } catch (e) {
                                   if (!mounted) return;
@@ -449,6 +466,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:diagnoskin/services/local_skin_scan_storage.dart';
 import 'package:diagnoskin/services/skin_classifier.dart';
 import 'skin_results_screen.dart';
 
@@ -24,12 +25,20 @@ class _LoadingScreenState extends State<LoadingScreen> {
         File(widget.imagePath),
       );
 
+      final saved = await LocalSkinScanStorage.saveScan(
+        tempImagePath: widget.imagePath,
+        result: result,
+      );
+      final displayImagePath = saved?.imagePath ?? widget.imagePath;
+
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) =>
-              SkinResultScreen(result: result, imagePath: widget.imagePath),
+          builder: (_) => SkinResultScreen(
+            result: result,
+            imagePath: displayImagePath,
+          ),
         ),
       );
     } catch (e) {

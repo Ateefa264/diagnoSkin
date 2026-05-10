@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../services/local_skin_scan_storage.dart';
 import '../../services/patient_data_service.dart';
-import 'aichat.dart';
 import 'reminder.dart';
 import 'history.dart';
 import 'book_appointment_screen.dart';
 import 'ai_scan_screen.dart';
 import 'recommendations_screen.dart';
-import 'scan_history_screen.dart';
 import '../privacy&help/help_support_screen.dart';
 import '../privacy&help/privacy_security_screen.dart';
 
@@ -30,10 +31,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _loadData() async {
     try {
-      final scans = await PatientDataService.fetchScanHistory();
+      final local = await LocalSkinScanStorage.listScansForCurrentUser();
       final reminders = await PatientDataService.fetchReminders();
+      final fmt = DateFormat('MMM d, yyyy • h:mm a');
       setState(() {
-        _recentScans = scans.take(2).toList();
+        _recentScans = local.take(2).map((s) {
+          final dt = s.createdAt.toLocal();
+          final avg =
+              ((s.result.l1Confidence + s.result.l2Confidence) / 2).round();
+          return <String, dynamic>{
+            'result': s.result.l2Label,
+            'created_at': fmt.format(dt),
+            'confidence': avg,
+          };
+        }).toList();
         _todayReminder = reminders.isNotEmpty ? reminders.first : null;
       });
     } finally {
@@ -254,7 +265,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => const ScanHistoryScreen(),
+                      builder: (context) => const HistoryPage(),
                     ),
                   );
                 },

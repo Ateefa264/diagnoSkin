@@ -125,6 +125,175 @@ class DoctorDataService {
     }
   }
 
+  /// Parses labels like `9:45 AM` / `12:30 PM` to minutes from midnight.
+  static int? parse12hTimeToMinutes(String label) {
+    final m = RegExp(
+      r'^(\d{1,2}):(\d{2})\s*(AM|PM)',
+      caseSensitive: false,
+    ).firstMatch(label.trim());
+    if (m == null) return null;
+    final h12 = int.tryParse(m.group(1) ?? '') ?? 0;
+    final min = int.tryParse(m.group(2) ?? '') ?? 0;
+    final ap = (m.group(3) ?? '').toUpperCase();
+    final h24 = ap == 'AM'
+        ? (h12 == 12 ? 0 : h12)
+        : (h12 == 12 ? 12 : h12 + 12);
+    return h24 * 60 + min;
+  }
+
+  /// Half-open intervals [start, end) in minutes.
+  static bool minutesRangesOverlap(
+    int startA,
+    int endAExclusive,
+    int startB,
+    int endBExclusive,
+  ) {
+    return startA < endBExclusive && startB < endAExclusive;
+  }
+
+  static String formatMinutesAs12hLabel(int totalMinutes) {
+    var h = totalMinutes ~/ 60;
+    final m = totalMinutes % 60;
+    final period = h >= 12 ? 'PM' : 'AM';
+    var h12 = h % 12;
+    if (h12 == 0) h12 = 12;
+    final mm = m.toString().padLeft(2, '0');
+    return '$h12:$mm $period';
+  }
+
+  /// Returns null if OK, else a user-facing error.
+  /// [rangeStartMin] / [rangeEndMinExclusive] are minutes from midnight (half-open).
+  static String? validateNewAvailabilityRange({
+    required DateTime calendarDay,
+    required int rangeStartMin,
+    required int rangeEndMinExclusive,
+  }) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final d = DateTime(calendarDay.year, calendarDay.month, calendarDay.day);
+    if (d.isBefore(today)) {
+      return 'Cannot add availability on a past date.';
+    }
+    final sm = rangeStartMin;
+    final em = rangeEndMinExclusive;
+    if (em <= sm) {
+      return 'End time must be after start time.';
+    }
+    if (d == today) {
+      final nowMin = now.hour * 60 + now.minute;
+      if (sm < nowMin) {
+        return 'Start time must be at or after the current time '
+            '(${formatMinutesAs12hLabel(nowMin)}).';
+      }
+      if (em <= nowMin) {
+        return 'End time must be after the current time.';
+      }
+    }
+    return null;
+  }
+
+  /// Rows with [available_date] set whose calendar day is before today, or
+  /// today but end time is not after now, are deleted. Recurring (null date)
+  /// rows are left unchanged.
+  static Future<int> deletePastAvailabilityRows() async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return 0;
+    List<Map<String, dynamic>> rows;
+    try {
+      rows = await _client
+          .from('doctor_availability')
+          .select()
+          .eq('doctor_id', uid);
+    } catch (e) {
+      if (_isMissingTableError(e)) return 0;
+      rethrow;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final nowMin = now.hour * 60 + now.minute;
+    final ids = <String>[];
+    for (final r in List<Map<String, dynamic>>.from(rows)) {
+      final ad = (r['available_date'] ?? '').toString().trim();
+      if (ad.isEmpty) continue;
+      final dt = DateTime.tryParse(ad);
+      if (dt == null) continue;
+      final dayOnly = DateTime(dt.year, dt.month, dt.day);
+      final id = r['id']?.toString();
+      if (id == null || id.isEmpty) continue;
+
+      if (dayOnly.isBefore(today)) {
+        ids.add(id);
+        continue;
+      }
+      if (dayOnly == today) {
+        final endM = parse12hTimeToMinutes(r['end_time']?.toString() ?? '');
+        if (endM != null && endM <= nowMin) {
+          ids.add(id);
+        }
+      }
+    }
+    for (final id in ids) {
+      try {
+        await _client
+            .from('doctor_availability')
+            .delete()
+            .eq('id', id)
+            .eq('doctor_id', uid);
+      } catch (_) {}
+    }
+    return ids.length;
+  }
+
+  /// Half-open [rangeStartMin, rangeEndMinExclusive) vs existing rows that day.
+  /// [excludeRowIds]: rows to ignore (e.g. being edited).
+  static Future<String?> findAvailabilityRangeOverlapError({
+    required String availableDateYmd,
+    required int rangeStartMin,
+    required int rangeEndMinExclusive,
+    Set<String> excludeRowIds = const {},
+  }) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return null;
+    if (rangeEndMinExclusive <= rangeStartMin) return null;
+
+    List<Map<String, dynamic>> rows;
+    try {
+      final data = await _client
+          .from('doctor_availability')
+          .select()
+          .eq('doctor_id', uid)
+          .eq('available_date', availableDateYmd);
+      rows = List<Map<String, dynamic>>.from(data);
+    } catch (e) {
+      if (_isMissingTableError(e)) return null;
+      rethrow;
+    }
+
+    var maxConflictEnd = -1;
+    for (final r in rows) {
+      final id = r['id']?.toString() ?? '';
+      if (id.isEmpty || excludeRowIds.contains(id)) continue;
+      final rs = parse12hTimeToMinutes(r['start_time']?.toString() ?? '');
+      final re = parse12hTimeToMinutes(r['end_time']?.toString() ?? '');
+      if (rs == null || re == null) continue;
+      if (minutesRangesOverlap(
+            rangeStartMin,
+            rangeEndMinExclusive,
+            rs,
+            re,
+          ) &&
+          re > maxConflictEnd) {
+        maxConflictEnd = re;
+      }
+    }
+    if (maxConflictEnd < 0) return null;
+
+    final suggest = formatMinutesAs12hLabel(maxConflictEnd);
+    return 'This time overlaps existing availability on that date. '
+        'Choose a range that does not intersect existing slots '
+        '(for example, start at or after $suggest).';
+  }
+
   static Future<void> upsertAvailability(Map<String, dynamic> payload) async {
     try {
       final sanitized = Map<String, dynamic>.from(payload)
@@ -491,5 +660,27 @@ class DoctorDataService {
       if (_isMissingTableError(e)) return;
       rethrow;
     }
+  }
+}
+
+/// Deletes [doctor_availability] rows for the signed-in doctor.
+///
+/// Kept as a library top-level function (not a static on [DoctorDataService])
+/// so schedule flows do not hit misleading `NoSuchMethodError` static dispatch
+/// issues seen on some hot-reload / device builds.
+Future<void> deleteDoctorAvailabilityByIds(List<String> ids) async {
+  final client = Supabase.instance.client;
+  final uid = client.auth.currentUser?.id;
+  if (uid == null || ids.isEmpty) return;
+  for (final raw in ids) {
+    final id = raw.trim();
+    if (id.isEmpty) continue;
+    try {
+      await client
+          .from('doctor_availability')
+          .delete()
+          .eq('id', id)
+          .eq('doctor_id', uid);
+    } catch (_) {}
   }
 }

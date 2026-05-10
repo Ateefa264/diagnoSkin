@@ -12,128 +12,149 @@ class DoctorHomeScreen extends StatefulWidget {
   const DoctorHomeScreen({super.key});
 
   @override
-  State<DoctorHomeScreen> createState() => _DoctorHomeScreenState();
+  State<DoctorHomeScreen> createState() => DoctorHomeScreenState();
 }
 
-class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
+class DoctorHomeScreenState extends State<DoctorHomeScreen> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = [
-    const DoctorDashboardScreen(),
+  List<Widget> get _screens => [
+    DoctorDashboardScreen(onOpenManageFreeSlots: openManageScheduleTab),
     const DoctorScheduleManagementScreen(),
     const DoctorChatScreen(),
     const DoctorNotificationsScreen(),
   ];
 
+  /// Switches the bottom tab to the schedule / availability screen (index 1).
+  void openManageScheduleTab() {
+    if (!mounted) return;
+    setState(() => _currentIndex = 1);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return CallHandler(
-      child: Scaffold(
-        appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF059669), Color(0xFF10B981)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: const Center(
-                child: Text(
-                  'DS',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return WillPopScope(
+      onWillPop: () async {
+        if (_currentIndex != 0) {
+          setState(() => _currentIndex = 0);
+          return false;
+        }
+        return true;
+      },
+      child: CallHandler(
+        child: Scaffold(
+          appBar: AppBar(
+            title: Row(
               children: [
-                Text(
-                  'diagnoSkin',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF2C3E50),
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF059669), Color(0xFF10B981)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'DS',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
-                Text(
-                  'Provider Portal',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF718096)),
+                const SizedBox(width: 12),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'diagnoSkin',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF2C3E50),
+                      ),
+                    ),
+                    Text(
+                      'Provider Portal',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF718096)),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
-        backgroundColor: Colors.white,
-        elevation: 1,
-        surfaceTintColor: Colors.transparent,
-        actions: [
-          IconButton(
-            tooltip: 'Profile',
-            icon: const Icon(Icons.person_rounded),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const DoctorProfileScreen(),
-                ),
-              );
+            backgroundColor: Colors.white,
+            elevation: 1,
+            surfaceTintColor: Colors.transparent,
+            actions: [
+              IconButton(
+                tooltip: 'Profile',
+                icon: const Icon(Icons.person_rounded),
+                onPressed: () async {
+                  final openSchedule = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute<bool>(
+                      builder: (context) => const DoctorProfileScreen(),
+                    ),
+                  );
+                  if (!mounted) return;
+                  if (openSchedule == true) openManageScheduleTab();
+                },
+              ),
+            ],
+          ),
+          body: _screens[_currentIndex],
+          bottomNavigationBar: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (index) {
+              setState(() {
+                _currentIndex = index;
+              });
             },
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: Colors.white,
+            selectedItemColor: const Color(0xFF059669),
+            unselectedItemColor: const Color(0xFF718096),
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            elevation: 8,
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.home_rounded),
+                label: 'Home',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.calendar_today_rounded),
+                label: 'Appointments',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.chat_bubble_rounded),
+                label: 'Chat',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.notifications_rounded),
+                label: 'Notifications',
+              ),
+            ],
           ),
-        ],
+        ),
       ),
-      body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        selectedItemColor: const Color(0xFF059669),
-        unselectedItemColor: const Color(0xFF718096),
-        selectedFontSize: 12,
-        unselectedFontSize: 12,
-        elevation: 8,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.calendar_today_rounded),
-            label: 'Appointments',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_rounded),
-            label: 'Chat',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.notifications_rounded),
-            label: 'Notifications',
-          ),
-        ],
-      ),
-    ),
-  );
-}
+    );
+  }
 }
 
 // Doctor Dashboard Screen
 class DoctorDashboardScreen extends StatefulWidget {
-  const DoctorDashboardScreen({super.key});
+  const DoctorDashboardScreen({super.key, this.onOpenManageFreeSlots});
+
+  /// Opens the in-tab manage schedule screen instead of pushing a route
+  /// (avoids losing that screen when the app process or activity is recreated).
+  final VoidCallback? onOpenManageFreeSlots;
 
   @override
   State<DoctorDashboardScreen> createState() => _DoctorDashboardScreenState();
@@ -184,7 +205,7 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
     final stats = (_data?['stats'] as Map<String, dynamic>? ?? {});
     final todayAppointments =
         (_data?['todayAppointments'] as List?)?.cast<Map<String, dynamic>>() ??
-            <Map<String, dynamic>>[];
+        <Map<String, dynamic>>[];
 
     final doctorName = (profile['full_name'] ?? 'Doctor').toString();
     final avgRating = (stats['averageRating'] ?? 0.0) as num;
@@ -308,12 +329,17 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
             color: const Color(0xFFE0E7FF),
             iconColor: const Color(0xFF4F46E5),
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const DoctorScheduleManagementScreen(),
-                ),
-              );
+              if (widget.onOpenManageFreeSlots != null) {
+                widget.onOpenManageFreeSlots!();
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (context) =>
+                        const DoctorScheduleManagementScreen(),
+                  ),
+                );
+              }
             },
           ),
           const SizedBox(height: 24),
@@ -357,8 +383,8 @@ class _DoctorDashboardScreenState extends State<DoctorDashboardScreen> {
               final color = status == 'Completed'
                   ? const Color(0xFF059669)
                   : status == 'Cancelled'
-                      ? const Color(0xFFEF4444)
-                      : const Color(0xFF3B82F6);
+                  ? const Color(0xFFEF4444)
+                  : const Color(0xFF3B82F6);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: _buildAppointmentCard(

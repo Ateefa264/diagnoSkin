@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'local_skin_scan_storage.dart';
+
 class PatientDataService {
   PatientDataService._();
 
@@ -322,11 +324,13 @@ class PatientDataService {
   }
 
   static Future<Map<String, dynamic>?> fetchPatientProfile() async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return null;
     try {
       final data = await _client
           .from('profiles')
           .select()
-          .eq('id', _uid)
+          .eq('id', uid)
           .maybeSingle();
       return data;
     } catch (e) {
@@ -350,30 +354,64 @@ class PatientDataService {
   }
 
   static Future<Map<String, dynamic>> fetchPatientStats() async {
+    final localScanCount = await LocalSkinScanStorage.scanCountForCurrentUser();
+    final localHealth =
+        await LocalSkinScanStorage.latestCombinedConfidenceForCurrentUser();
+
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) {
+      return {
+        'scanCount': localScanCount,
+        'appointmentCount': 0,
+        'healthScore': localHealth?.round() ?? 0,
+      };
+    }
+
     try {
       final scans = await _client
           .from('scan_history')
           .select('id')
-          .eq('patient_id', _uid);
+          .eq('patient_id', uid);
       final appointments = await _client
           .from('appointments')
           .select('id')
-          .eq('patient_id', _uid);
+          .eq('patient_id', uid);
       final latestScan = await _client
           .from('scan_history')
           .select('confidence')
-          .eq('patient_id', _uid)
+          .eq('patient_id', uid)
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
+
+      final dbScanCount = (scans as List).length;
+      final dbConfidence = latestScan?['confidence'];
+      final dbHealth = dbConfidence is num
+          ? dbConfidence.toDouble()
+          : double.tryParse('${dbConfidence ?? 0}') ?? 0;
+
+      final scanCount =
+          localScanCount > dbScanCount ? localScanCount : dbScanCount;
+
+      num healthScore = 0;
+      if (localHealth != null && localHealth > 0) {
+        healthScore = localHealth.round();
+      } else if (dbHealth > 0) {
+        healthScore = dbHealth.round();
+      }
+
       return {
-        'scanCount': (scans as List).length,
+        'scanCount': scanCount,
         'appointmentCount': (appointments as List).length,
-        'healthScore': latestScan?['confidence'] ?? 0,
+        'healthScore': healthScore,
       };
     } catch (e) {
       if (_isMissingTableError(e)) {
-        return {'scanCount': 0, 'appointmentCount': 0, 'healthScore': 0};
+        return {
+          'scanCount': localScanCount,
+          'appointmentCount': 0,
+          'healthScore': localHealth?.round() ?? 0,
+        };
       }
       rethrow;
     }

@@ -1,5 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import '../../services/patient_data_service.dart';
+import 'package:intl/intl.dart';
+
+import '../../services/local_skin_scan_storage.dart';
+import 'skin_results_screen.dart';
 
 class ScanHistoryScreen extends StatefulWidget {
   const ScanHistoryScreen({super.key});
@@ -9,7 +14,7 @@ class ScanHistoryScreen extends StatefulWidget {
 }
 
 class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
-  final List<Map<String, dynamic>> scanHistory = [];
+  List<StoredSkinScan> _scans = [];
   bool _loading = true;
   String? _error;
 
@@ -25,12 +30,8 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       _error = null;
     });
     try {
-      final data = await PatientDataService.fetchScanHistory();
-      setState(() {
-        scanHistory
-          ..clear()
-          ..addAll(data);
-      });
+      final data = await LocalSkinScanStorage.listScansForCurrentUser();
+      setState(() => _scans = data);
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -38,19 +39,33 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     }
   }
 
-  Color resultColor(String result) {
-    switch (result) {
-      case "Normal":
-        return Colors.green;
-      case "Mild Irritation":
-        return Colors.orange;
-      case "Dry Patches":
-        return Colors.amber;
-      case "Acne Prone":
-        return Colors.red;
-      default:
-        return Colors.grey;
+  Color _accentForLabel(String label) {
+    final l = label.toLowerCase();
+    if (l.contains('normal') || l.contains('clear')) {
+      return Colors.green;
     }
+    if (l.contains('cancer') || l.contains('melanoma')) {
+      return Colors.red.shade700;
+    }
+    return const Color(0xFF7C3AED);
+  }
+
+  void _openScan(StoredSkinScan scan) {
+    final file = File(scan.imagePath);
+    if (!file.existsSync()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Saved image no longer on device.')),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SkinResultScreen(
+          result: scan.result,
+          imagePath: scan.imagePath,
+        ),
+      ),
+    );
   }
 
   @override
@@ -61,39 +76,87 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         title: const Text(
-          "Scan History",
+          'AI Scan History',
           style: TextStyle(
             color: Colors.black87,
             fontWeight: FontWeight.w600,
             fontSize: 20,
           ),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loadScans,
+            tooltip: 'Refresh',
+          ),
+        ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: Text(_error!, style: const TextStyle(color: Colors.red)),
-            )
-          : scanHistory.isEmpty
-          ? const Center(
-              child: Text(
-                "No scans yet. Start your first scan!",
-                style: TextStyle(fontSize: 16, color: Colors.grey),
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: scanHistory.length,
-              itemBuilder: (context, index) {
-                final scan = scanHistory[index];
-                return _buildScanCard(context, scan);
-              },
-            ),
+      body: RefreshIndicator(
+        onRefresh: _loadScans,
+        child: _loading
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: const [
+                  SizedBox(height: 120),
+                  Center(child: CircularProgressIndicator()),
+                ],
+              )
+            : _error != null
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    ],
+                  )
+                : _scans.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(height: 80),
+                          Center(
+                            child: Text(
+                              'No scans yet. Run AI Scan from the home tab.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        itemCount: _scans.length,
+                        itemBuilder: (context, index) {
+                          return _buildScanCard(_scans[index]);
+                        },
+                      ),
+      ),
     );
   }
 
-  Widget _buildScanCard(BuildContext context, Map<String, dynamic> scan) {
+  Widget _buildScanCard(StoredSkinScan scan) {
+    final fmt = DateFormat('MMM d, yyyy • h:mm a');
+    final localTime = scan.createdAt.toLocal();
+    final primary = scan.result.l2Label.isNotEmpty
+        ? scan.result.l2Label
+        : scan.result.l1Label;
+    final subtitle =
+        '${scan.result.l1Label} · ${scan.result.l2Bucket}'.trim();
+    final avg =
+        ((scan.result.l1Confidence + scan.result.l2Confidence) / 2).round();
+    final accent = _accentForLabel(primary);
+    final thumb = File(scan.imagePath);
+    final thumbExists = thumb.existsSync();
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
@@ -108,311 +171,93 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         ],
       ),
       child: InkWell(
-        onTap: () {
-          _showScanDetails(context, scan);
-        },
+        onTap: () => _openScan(scan),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+          padding: const EdgeInsets.all(12),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Date and Time
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        (scan["date"] ?? scan["created_at"] ?? '').toString(),
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF2C3E50),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: thumbExists
+                    ? Image.file(
+                        thumb,
+                        width: 72,
+                        height: 72,
+                        fit: BoxFit.cover,
+                      )
+                    : Container(
+                        width: 72,
+                        height: 72,
+                        color: Colors.grey.shade200,
+                        child: const Icon(Icons.image_not_supported_outlined),
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            primary,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF2C3E50),
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        (scan["time"] ?? '').toString(),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF718096),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '$avg%',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: accent,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                      ],
                     ),
-                    decoration: BoxDecoration(
-                      color: resultColor(
-                        (scan["result"] ?? '').toString(),
-                      ).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      (scan["result"] ?? '').toString(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: resultColor((scan["result"] ?? '').toString()),
+                    const SizedBox(height: 4),
+                    Text(
+                      fmt.format(localTime),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF718096),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              // Confidence
-              Row(
-                children: [
-                  const Icon(
-                    Icons.trending_up_rounded,
-                    size: 16,
-                    color: Color(0xFF7C3AED),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    "Confidence: ${(scan['confidence'] ?? 0)}%",
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF718096),
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF4A5568),
+                        height: 1.35,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              // Description
-              Text(
-                (scan["description"] ?? '').toString(),
-                style: const TextStyle(fontSize: 14, color: Color(0xFF4A5568)),
-              ),
-              const SizedBox(height: 12),
-              // View Details Button
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () {
-                    _showScanDetails(context, scan);
-                  },
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text("View Details"),
-                      SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded, size: 16),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  void _showScanDetails(BuildContext context, Map<String, dynamic> scan) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.7,
-          maxChildSize: 0.95,
-          builder: (context, scrollController) {
-            return SingleChildScrollView(
-              controller: scrollController,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          "Scan Details",
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: resultColor(
-                              (scan["result"] ?? '').toString(),
-                            ).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            (scan["result"] ?? '').toString(),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: resultColor(
-                                (scan["result"] ?? '').toString(),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Date and Time
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.calendar_today_rounded,
-                          size: 18,
-                          color: Color(0xFF718096),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          "${scan['date'] ?? scan['created_at']} at ${scan['time'] ?? ''}",
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: Color(0xFF718096),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Confidence
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.info_outline_rounded,
-                          size: 18,
-                          color: Color(0xFF7C3AED),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          "Confidence: ${scan['confidence'] ?? 0}%",
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: Color(0xFF718096),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Description
-                    const Text(
-                      "Description",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      (scan["description"] ?? '').toString(),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF4A5568),
-                        height: 1.6,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Recommendations
-                    const Text(
-                      "Recommendations",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Column(
-                      children: ((scan["recommendations"] as List?) ?? <dynamic>[])
-                          .asMap()
-                          .entries
-                          .map(
-                            (entry) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 24,
-                                    height: 24,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF7C3AED),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        "${entry.key + 1}",
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      entry.value.toString(),
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        color: Color(0xFF4A5568),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Close Button
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF7C3AED),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          "Close",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }

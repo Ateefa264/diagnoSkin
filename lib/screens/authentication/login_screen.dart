@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../config/supabase_config.dart';
 import '../../services/auth_service.dart';
-import '../patient/home_screen.dart';
-import '../Doctor/doctor_home_screen.dart';
-import '../admin/admin_dashboard_screen.dart';
+import '../../services/login_prefs.dart';
 import 'user_type_selection_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -21,6 +19,22 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isDoctor = false;
   bool _isLoading = false;
   bool _resendLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadSavedHints());
+  }
+
+  Future<void> _loadSavedHints() async {
+    final email = await LoginPrefs.getSavedEmail();
+    final doctor = await LoginPrefs.getSavedDoctorToggle();
+    if (!mounted) return;
+    if (email != null && email.isNotEmpty) {
+      _emailController.text = email;
+    }
+    setState(() => _isDoctor = doctor);
+  }
 
   @override
   void dispose() {
@@ -57,12 +71,15 @@ class _LoginScreenState extends State<LoginScreen> {
           await AuthService.resolveRole(user) ?? SupabaseConfig.rolePatient;
 
       if (!mounted) return;
+
+      await LoginPrefs.saveLoginFormHints(
+        email: _emailController.text,
+        doctorToggle: _isDoctor,
+      );
+
       if (role == SupabaseConfig.roleAdmin) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const AdminDashboardScreen()),
-          (route) => false,
-        );
+        if (!mounted) return;
+        Navigator.of(context).popUntil((route) => route.isFirst);
         return;
       }
 
@@ -94,19 +111,8 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       if (!mounted) return;
-      if (_isDoctor) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const DoctorHomeScreen()),
-          (route) => false,
-        );
-      } else {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
-      }
+      if (!context.mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

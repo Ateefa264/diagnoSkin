@@ -39,6 +39,14 @@ class SkinResult {
       l2Confidence: _numField(json['l2_confidence']),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'l1_label': l1Label,
+        'l1_confidence': l1Confidence,
+        'l2_bucket': l2Bucket,
+        'l2_label': l2Label,
+        'l2_confidence': l2Confidence,
+      };
 }
 
 String _stringField(dynamic value) {

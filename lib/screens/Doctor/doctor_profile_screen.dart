@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import '../patient/edit_profile_screen.dart';
 import 'doctor_help_support_screen.dart';
-import 'doctor_schedule_management_screen.dart';
 import 'doctor_settings_screen.dart';
 import '../../services/doctor_data_service.dart';
 import '../../services/auth_service.dart';
-import '../authentication/login_screen.dart';
-
 class DoctorProfileScreen extends StatefulWidget {
   const DoctorProfileScreen({super.key});
 
@@ -348,13 +345,8 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                       title: 'Manage Schedule',
                       color: const Color(0xFF3B82F6),
                       onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                const DoctorScheduleManagementScreen(),
-                          ),
-                        );
+                        // Pops profile; parent (Doctor home) switches to schedule tab.
+                        Navigator.of(context).pop(true);
                       },
                     ),
                     const SizedBox(height: 8),
@@ -397,13 +389,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                                 setState(() => _logoutLoading = true);
                                 try {
                                   await AuthService.signOut();
-                                  if (!mounted) return;
-                                  Navigator.pushAndRemoveUntil(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const LoginScreen(),
-                                    ),
-                                    (route) => false,
+                                  if (!context.mounted) return;
+                                  Navigator.of(context, rootNavigator: true).popUntil(
+                                    (route) => route.isFirst,
                                   );
                                 } catch (e) {
                                   if (!mounted) return;

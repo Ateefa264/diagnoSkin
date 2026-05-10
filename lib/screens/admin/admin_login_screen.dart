@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../config/supabase_config.dart';
 import '../../services/auth_service.dart';
-import 'admin_dashboard_screen.dart';
 
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
@@ -44,11 +43,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       }
 
       if (!mounted) return;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
-        (route) => false,
-      );
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
