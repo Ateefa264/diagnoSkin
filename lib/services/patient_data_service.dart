@@ -795,6 +795,9 @@ class PatientDataService {
     required DateTime appointmentDate,
     required String appointmentTime,
     required String appointmentType,
+    double price = 0.0,
+    String paymentStatus = 'Pending Payment',
+    String? paymentScreenshotPath,
   }) async {
     try {
       final patientProfile = await _client
@@ -840,6 +843,9 @@ class PatientDataService {
             'appointment_time': appointmentTime,
             'type': appointmentType,
             'status': 'Upcoming',
+            'payment_status': paymentStatus,
+            'price': price,
+            'payment_screenshot_path': paymentScreenshotPath,
           })
           .select('id')
           .maybeSingle();
@@ -857,32 +863,35 @@ class PatientDataService {
         });
       }
 
-      await _client.from('chat_threads').upsert({
-        'patient_id': _uid,
-        'doctor_id': doctorId,
-        'patient_name': patientName,
-        'doctor_name': doctorName,
-        'last_message': 'Appointment booked',
-        'updated_at': DateTime.now().toIso8601String(),
-      }, onConflict: 'patient_id,doctor_id');
+      // Only create chat thread immediately if payment is approved (or bypass).
+      if (paymentStatus == 'Approved') {
+        await _client.from('chat_threads').upsert({
+          'patient_id': _uid,
+          'doctor_id': doctorId,
+          'patient_name': patientName,
+          'doctor_name': doctorName,
+          'last_message': 'Appointment booked',
+          'updated_at': DateTime.now().toIso8601String(),
+        }, onConflict: 'patient_id,doctor_id');
 
-      await _client.from('chats').upsert({
-        'patient_id': _uid,
-        'doctor_id': doctorId,
-        'doctor_name': doctorName,
-        'name': doctorName,
-        'role': 'Doctor',
-        'last_message': 'Appointment booked',
-        'time': 'Now',
-        'updated_at': DateTime.now().toIso8601String(),
-      });
+        await _client.from('chats').upsert({
+          'patient_id': _uid,
+          'doctor_id': doctorId,
+          'doctor_name': doctorName,
+          'name': doctorName,
+          'role': 'Doctor',
+          'last_message': 'Appointment booked',
+          'time': 'Now',
+          'updated_at': DateTime.now().toIso8601String(),
+        });
+      }
     } catch (e) {
       if (_isMissingTableError(e)) throw _setupRequired('appointments');
       rethrow;
     }
   }
 
-  static Future<List<String>> fetchAvailableDoctorSlots({
+  static Future<List<Map<String, dynamic>>> fetchAvailableDoctorSlots({
     required String doctorId,
     required DateTime appointmentDate,
   }) async {
@@ -892,7 +901,7 @@ class PatientDataService {
 
       final recurringAvailabilityRows = await _client
           .from('doctor_availability')
-          .select('start_time, end_time, is_available')
+          .select('start_time, end_time, is_available, price')
           .eq('doctor_id', doctorId)
           .eq('day_of_week', dayOfWeek)
           .isFilter('available_date', null)
@@ -901,7 +910,7 @@ class PatientDataService {
 
       final dateSpecificAvailabilityRows = await _client
           .from('doctor_availability')
-          .select('start_time, end_time, is_available')
+          .select('start_time, end_time, is_available, price')
           .eq('doctor_id', doctorId)
           .eq('available_date', dateOnly)
           .eq('is_available', true)
@@ -939,17 +948,17 @@ class PatientDataService {
         ...recurringAvailabilityRows,
       ];
 
-      final allSlots = allRows
-          .map(
-            (e) =>
-                '${(e['start_time'] ?? '').toString()} - ${(e['end_time'] ?? '').toString()}',
-          )
-          .where((e) => !e.startsWith(' - '))
-          .toSet()
-          .toList()
-        ..sort();
+      final Map<String, double> priceMap = {};
+      final allSlots = allRows.map((e) {
+        final slot = '${(e['start_time'] ?? '').toString()} - ${(e['end_time'] ?? '').toString()}';
+        priceMap[slot] = double.tryParse(e['price']?.toString() ?? '0') ?? 0.0;
+        return slot;
+      }).where((e) => !e.startsWith(' - ')).toSet().toList()..sort();
 
-      return allSlots.where((slot) => !booked.contains(slot)).toList();
+      return allSlots
+          .where((slot) => !booked.contains(slot))
+          .map((slot) => {'time': slot, 'price': priceMap[slot] ?? 0.0})
+          .toList();
     } catch (e) {
       if (_isMissingTableError(e)) return [];
       rethrow;

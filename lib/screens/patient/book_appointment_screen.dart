@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/patient_data_service.dart';
+import 'payment_pending_screen.dart';
 
 class BookAppointmentPage extends StatefulWidget {
   const BookAppointmentPage({super.key, this.initialDoctorId});
@@ -13,7 +14,7 @@ class BookAppointmentPage extends StatefulWidget {
 
 class _BookAppointmentPageState extends State<BookAppointmentPage> {
   List<Map<String, dynamic>> _doctors = [];
-  List<String> _availableTimes = [];
+  List<Map<String, dynamic>> _availableTimes = [];
   int _selectedDoctor = 0;
   bool _loadingDoctors = true;
   bool _loadingTimes = false;
@@ -163,7 +164,10 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
                     ],
                   ),
                 ),
-                const Text("PKR 1500", style: TextStyle(color: Colors.black87)),
+                Text(
+                  "PKR ${(_availableTimes.isNotEmpty && selectedTime < _availableTimes.length) ? _availableTimes[selectedTime]['price'] : '...'}",
+                  style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
+                ),
               ],
             ),
           ),
@@ -308,7 +312,7 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
                     ),
                     child: Center(
                       child: Text(
-                        _availableTimes[i],
+                        _availableTimes[i]['time'],
                         style: TextStyle(
                           color: isSelected ? Colors.white : Colors.black87,
                         ),
@@ -360,23 +364,20 @@ class _BookAppointmentPageState extends State<BookAppointmentPage> {
               final chosenDate = DateTime.now().add(
                 Duration(days: selectedDate),
               );
-              PatientDataService.bookAppointment(
-                doctorId: _doctors[_selectedDoctor]['id'].toString(),
-                appointmentDate: chosenDate,
-                appointmentTime: _availableTimes[selectedTime],
-                appointmentType: appointmentType,
-              ).then((_) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Booking done successfully'),
-                    duration: Duration(seconds: 2),
+              final slot = _availableTimes[selectedTime];
+              
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => PaymentPendingScreen(
+                    doctorId: _doctors[_selectedDoctor]['id'].toString(),
+                    doctorName: (_doctors[_selectedDoctor]['full_name'] ?? _doctors[_selectedDoctor]['email'] ?? 'Doctor').toString(),
+                    appointmentDate: chosenDate,
+                    appointmentTime: slot['time'],
+                    appointmentType: appointmentType,
+                    price: (slot['price'] as num).toDouble(),
                   ),
-                );
-                Future.delayed(const Duration(milliseconds: 1600), () {
-                  if (mounted) Navigator.of(context).pop();
-                });
-              });
+                ),
+              );
             },
             child: const Text(
               "Book Appointment",

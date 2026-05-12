@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../services/patient_data_service.dart';
 import '../../services/call_service.dart';
 import '../call_screen.dart';
+import 'payment_approved_screen.dart';
+import 'payment_pending_screen.dart';
 
 class MyAppointmentsPage extends StatefulWidget {
   const MyAppointmentsPage({super.key});
@@ -283,7 +285,45 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                       ? _ratingCommentText(appt)
                       : null;
 
-                  return Container(
+                  return GestureDetector(
+                    onTap: () {
+                      final pStatus = appt['payment_status'];
+                      final price = double.tryParse(appt['price']?.toString() ?? '0') ?? 0.0;
+                      final doctorName = (appt["doctor_name"] ?? appt["name"] ?? 'Doctor').toString();
+                      final appointmentType = (appt["type"] ?? '').toString();
+                      final appointmentTime = (appt["time"] ?? appt["appointment_time"] ?? '').toString();
+                      final screenshotPath = appt['payment_screenshot_path']?.toString();
+
+                      if (pStatus == 'Approved') {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PaymentApprovedScreen(
+                              doctorName: doctorName,
+                              appointmentType: appointmentType,
+                              appointmentTime: appointmentTime,
+                              price: price,
+                              screenshotPath: screenshotPath,
+                            ),
+                          ),
+                        );
+                      } else {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PaymentPendingScreen(
+                              doctorId: appt['doctor_id']?.toString() ?? '',
+                              doctorName: doctorName,
+                              appointmentDate: DateTime.tryParse(appt['appointment_date']?.toString() ?? '') ?? DateTime.now(),
+                              appointmentTime: appointmentTime,
+                              appointmentType: appointmentType,
+                              price: price,
+                              existingAppointmentId: appt['id']?.toString(),
+                              existingScreenshotPath: screenshotPath,
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    child: Container(
                     margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -418,6 +458,25 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                                   ),
                                 ),
 
+                                if (appt["payment_status"] != null) ...[
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: appt["payment_status"] == 'Approved' ? Colors.green.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                        appt["payment_status"],
+                                        style: TextStyle(
+                                          color: appt["payment_status"] == 'Approved' ? Colors.green : Colors.orange,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+
                                 const SizedBox(height: 8),
 
                                 // Rating or Rate action for completed
@@ -452,7 +511,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                             ),
                           ],
                         ),
-                        if (appt["status"] == "Upcoming") ...[
+                        if (appt["status"] == "Upcoming" && (appt["payment_status"] == null || appt["payment_status"] == 'Approved')) ...[
                           const SizedBox(height: 16),
                           Row(
                             children: [
@@ -615,7 +674,8 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
                         ],
                       ],
                     ),
-                  );
+                  ),
+                );
                 },
               ),
       ),
