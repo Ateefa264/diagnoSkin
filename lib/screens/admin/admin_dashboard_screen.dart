@@ -7,6 +7,7 @@ import 'admin_complaints_screen.dart';
 import 'admin_ratings_screen.dart';
 import 'admin_manage_users_screen.dart';
 import 'admin_verified_doctor_review_screen.dart';
+import 'admin_appointments_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -20,6 +21,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int? _totalUsersCount;
   int? _verifiedDoctorsCount;
   int? _pendingComplaintsCount;
+  int? _pendingPaymentsCount;
   double? _overallAvgRating;
   int _ratedConsultationCount = 0;
   String? _countError;
@@ -36,6 +38,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final users = await AdminDashboardService.fetchTotalUsersCount();
       final verified = await AdminDashboardService.fetchVerifiedDoctorsCount();
       final complaints = await AdminDashboardService.fetchPendingComplaintsCount();
+      final payments = await AdminDashboardService.fetchPendingPaymentsCount();
       ({double? average, int count}) ratingStats =
           (average: null, count: 0);
       try {
@@ -53,6 +56,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _totalUsersCount = users;
         _verifiedDoctorsCount = verified;
         _pendingComplaintsCount = complaints;
+        _pendingPaymentsCount = payments;
         _overallAvgRating = ratingStats.average;
         _ratedConsultationCount = ratingStats.count;
         _countError = null;
@@ -357,6 +361,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (context) => const AdminComplaintsScreen(),
+                  ),
+                );
+              },
+            ),
+            SizedBox(height: rh(12)),
+            _buildQuickActionCard(
+              context,
+              responsive,
+              icon: Icons.payment_rounded,
+              title: 'Review Pending Payments',
+              subtitle: '${_pendingPaymentsCount ?? 0} payments awaiting approval',
+              color: const Color(0xFFFEF3C7),
+              iconColor: const Color(0xFFD97706),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AdminAppointmentsScreen(),
                   ),
                 );
               },

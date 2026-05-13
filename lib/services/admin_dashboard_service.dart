@@ -40,6 +40,15 @@ class AdminDashboardService {
     return res.count;
   }
 
+  static Future<int> fetchPendingPaymentsCount() async {
+    final res = await _client
+        .from('appointments')
+        .select('id')
+        .eq('payment_status', 'Pending Payment')
+        .count(CountOption.exact);
+    return res.count;
+  }
+
   static Future<({double? average, int count})> fetchOverallRatingStats() async {
     final raw = await _client
         .from('appointments')

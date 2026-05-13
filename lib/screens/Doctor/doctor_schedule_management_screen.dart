@@ -51,6 +51,7 @@ class _MergedBlock {
     required this.childRows,
     required this.rangeStartLabel,
     required this.rangeEndLabel,
+    this.price = 0.0,
   });
 
   final bool isRecurring;
@@ -59,6 +60,7 @@ class _MergedBlock {
   final List<Map<String, dynamic>> childRows;
   final String rangeStartLabel;
   final String rangeEndLabel;
+  final double price;
 
   DateTime get selectedDateForEditor {
     if (!isRecurring && availableDateStr.isNotEmpty) {
@@ -159,6 +161,7 @@ _MergedBlock _blockFromRun(List<Map<String, dynamic>> run) {
     childRows: List<Map<String, dynamic>>.from(run),
     rangeStartLabel: (first['start_time'] ?? '').toString().trim(),
     rangeEndLabel: (last['end_time'] ?? '').toString().trim(),
+    price: double.tryParse(first['price']?.toString() ?? '0') ?? 0.0,
   );
 }
 
@@ -262,6 +265,7 @@ class _DoctorScheduleManagementScreenState
     DateTime? selectedDate;
     TimeOfDay? startTime;
     TimeOfDay? endTime;
+    final priceController = TextEditingController();
 
     await showDialog<void>(
       context: context,
@@ -335,6 +339,17 @@ class _DoctorScheduleManagementScreenState
                             : 'End: ${_formatTimeOfDay(endTime!)}',
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: priceController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Appointment Price (PKR)',
+                        hintText: 'Max 5000',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.attach_money),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -351,12 +366,22 @@ class _DoctorScheduleManagementScreenState
                   onPressed: () async {
                     if (selectedDate == null ||
                         startTime == null ||
-                        endTime == null) {
+                        endTime == null ||
+                        priceController.text.trim().isEmpty) {
                       ScaffoldMessenger.of(this.context).showSnackBar(
                         const SnackBar(
                           content: Text(
-                            'Please select date, start, and end time.',
+                            'Please select date, start, end time, and price.',
                           ),
+                        ),
+                      );
+                      return;
+                    }
+                    final priceVal = double.tryParse(priceController.text.trim()) ?? 0;
+                    if (priceVal < 0 || priceVal > 5000) {
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Price must be between 0 and 5000 PKR.'),
                         ),
                       );
                       return;
@@ -430,6 +455,7 @@ class _DoctorScheduleManagementScreenState
                           dayName: _dayName,
                           onSaved: _load,
                           existingRows: const [],
+                          price: priceVal,
                         ),
                       ),
                     );
@@ -456,6 +482,7 @@ class _DoctorScheduleManagementScreenState
           dayName: _dayName,
           onSaved: _load,
           existingRows: block.childRows,
+          price: block.price,
         ),
       ),
     );
@@ -826,6 +853,7 @@ class _GeneratedSlotsPage extends StatefulWidget {
     required this.dayName,
     required this.onSaved,
     required this.existingRows,
+    this.price = 0.0,
   });
 
   final DateTime selectedDate;
@@ -837,6 +865,7 @@ class _GeneratedSlotsPage extends StatefulWidget {
   final Future<void> Function() onSaved;
   /// Empty = new range; non-empty = edit existing DB rows for this window.
   final List<Map<String, dynamic>> existingRows;
+  final double price;
 
   @override
   State<_GeneratedSlotsPage> createState() => _GeneratedSlotsPageState();
@@ -1044,6 +1073,7 @@ class _GeneratedSlotsPageState extends State<_GeneratedSlotsPage> {
           'start_time': widget.formatTimeOfDay(TimeOfDay.fromDateTime(p.start)),
           'end_time': widget.formatTimeOfDay(TimeOfDay.fromDateTime(p.end)),
           'is_available': p.available,
+          'price': widget.price,
         };
         if (!isRecurring) {
           payload['available_date'] = dateStr;
